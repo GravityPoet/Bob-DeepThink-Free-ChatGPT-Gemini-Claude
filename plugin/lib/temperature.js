@@ -28,7 +28,7 @@ function prepare(params, anthropicApiVersion) {
         (Number(gemini[2] || 0) >= 6 || Number(gemini[2]) === 5 && /flash-lite/.test(name)))) {
         return failure('模型 ' + params.modelName + ' 已弃用自定义翻译温度，参数可能被忽略或拒绝，请将“翻译温度”留空。');
     }
-    if (/^gpt-6(?:\.1-sol|-astra)(?:-|$)/.test(openaiName) ||
+    if (/^gpt-6(?:\.1-(?:sol|terra)|-(?:astra))(?:-|$)/.test(openaiName) ||
         /^gpt-5(?:$|-(?:mini|nano|pro|20\d\d)(?:-|$))/.test(openaiName) ||
         /^gpt-[56](?:\.\d+)?-pro(?:-|$)/.test(openaiName) ||
         /^gpt-[56].*-codex(?:-|$)/.test(openaiName) || /^o[1-9](?:-|$)/.test(openaiName)) {

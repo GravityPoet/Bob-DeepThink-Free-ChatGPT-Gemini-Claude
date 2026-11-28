@@ -8,6 +8,14 @@ function parseIntegerInRange(raw, defaultValue, minValue, maxValue) {
     return clamp(parsed, minValue, maxValue);
 }
 
+function parseStrictIntegerInRange(raw, minValue, maxValue) {
+    var value = String(raw === undefined || raw === null ? '' : raw).trim();
+    if (!/^\d+$/.test(value)) return null;
+    var parsed = Number(value);
+    if (!isFinite(parsed) || parsed < minValue || parsed > maxValue) return null;
+    return parsed;
+}
+
 
 function parseMenuChoice(key, defaultValue, allowedValues) {
     var value = getOptionString(key, defaultValue);
@@ -135,6 +143,7 @@ function onceCompletion(completion) {
 
 module.exports = {
     parseIntegerInRange: parseIntegerInRange,
+    parseStrictIntegerInRange: parseStrictIntegerInRange,
     parseMenuChoice: parseMenuChoice,
     parseMenuBoolean: parseMenuBoolean,
     clamp: clamp,

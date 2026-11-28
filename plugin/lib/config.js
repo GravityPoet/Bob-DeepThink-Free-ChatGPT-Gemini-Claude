@@ -1,7 +1,7 @@
 var util = require('./util.js');
 var getOptionString = util.getOptionString;
 var makeServiceError = util.makeServiceError;
-var parseIntegerInRange = util.parseIntegerInRange;
+var parseStrictIntegerInRange = util.parseStrictIntegerInRange;
 var parseMenuBoolean = util.parseMenuBoolean;
 var parseMenuChoice = util.parseMenuChoice;
 var urls = require('./urls.js');
@@ -101,20 +101,24 @@ function buildRuntimeConfig() {
         };
     }
 
-    var timeoutSec = parseIntegerInRange(
-        getOptionString('requestTimeoutSec', String(DEFAULT_TIMEOUT_SEC)),
-        DEFAULT_TIMEOUT_SEC,
-        10,
-        300
-    );
+    var timeoutRaw = getOptionString('requestTimeoutSec', String(DEFAULT_TIMEOUT_SEC));
+    if (!timeoutRaw) timeoutRaw = String(DEFAULT_TIMEOUT_SEC);
+    var timeoutSec = parseStrictIntegerInRange(timeoutRaw, 10, 300);
+    if (timeoutSec === null) {
+        return { ok: false, error: makeServiceError('param', '超时需填写 10–300 之间的整数。') };
+    }
 
     var maxOutputChoice = getOptionString('maxOutputTokens', 'default');
     var omitMaxOutputTokens = !maxOutputChoice || /^default$/i.test(maxOutputChoice);
     var maxOutputRaw = maxOutputChoice;
     if (maxOutputChoice === 'custom') maxOutputRaw = getOptionString('maxOutputTokensCustom', '');
-    var maxOutputTokens = omitMaxOutputTokens
-        ? DEFAULT_MAX_OUTPUT_TOKENS
-        : parseIntegerInRange(maxOutputRaw, DEFAULT_MAX_OUTPUT_TOKENS, 64, 65536);
+    var maxOutputTokens = DEFAULT_MAX_OUTPUT_TOKENS;
+    if (!omitMaxOutputTokens) {
+        maxOutputTokens = parseStrictIntegerInRange(maxOutputRaw, 64, 65536);
+        if (maxOutputTokens === null) {
+            return { ok: false, error: makeServiceError('param', '输出上限需填写 64–65536 之间的整数。') };
+        }
+    }
 
     var reasoningEffort = reasoning.normalizeEffort(getOptionString('reasoningEffort', DEFAULT_REASONING_EFFORT));
     if (!reasoningEffort) return { ok: false, error: makeServiceError('param', '思考强度无效，请重新选择。') };

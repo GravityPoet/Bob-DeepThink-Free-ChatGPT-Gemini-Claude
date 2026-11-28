@@ -40,7 +40,9 @@ function buildBaseTranslateRequestBody(params) {
     if (params.apiMode === 'anthropic_messages') {
         var anthropicBody = { model: params.modelName, system: params.systemPrompt,
             messages: [{ role: 'user', content: params.userPrompt }] };
-        if (!params.omitMaxOutputTokens) anthropicBody.max_tokens = params.maxOutputTokens;
+        // Anthropic Messages requires max_tokens even when Bob's menu is set
+        // to the provider default. Other protocols may omit their cap.
+        if (!params.omitMaxOutputTokens || params.apiMode === 'anthropic_messages') anthropicBody.max_tokens = params.maxOutputTokens;
         return applyReasoningParam(anthropicBody, params);
     }
     if (params.apiMode === 'aws_converse') {

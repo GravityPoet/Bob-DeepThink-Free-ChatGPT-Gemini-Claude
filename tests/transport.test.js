@@ -218,6 +218,21 @@ test('default output limit is omitted while an explicit limit is sent', () => {
     loadPlugin({ maxOutputTokens: '4096' }, { request(r) { explicitRequest = r; r.handler(ok(chat('译文'))); } }).translate(explicitQuery.value);
     assert.equal(explicitRequest.body.max_completion_tokens || explicitRequest.body.max_tokens, 4096);
 });
+
+test('invalid timeout and output limits fail before any request', () => {
+    for (const value of ['abc', '9', '301', '90.5', '90abc']) {
+        const q = query(); let sent = false;
+        loadPlugin({ requestTimeoutSec: value }, { request() { sent = true; } }).translate(q.value);
+        assert.equal(sent, false, 'timeout ' + value);
+        assert.equal(q.completions[0].error?.type, 'param');
+    }
+    for (const value of ['abc', '63', '65537', '4096junk']) {
+        const q = query(); let sent = false;
+        loadPlugin({ maxOutputTokens: 'custom', maxOutputTokensCustom: value }, { request() { sent = true; } }).translate(q.value);
+        assert.equal(sent, false, 'output ' + value);
+        assert.equal(q.completions[0].error?.type, 'param');
+    }
+});
 test('menu and runtime protocol defaults agree',()=>{
     const fs=require('node:fs');const info=JSON.parse(fs.readFileSync(require('node:path').resolve(__dirname,'../plugin/info.json')));
     const config=loadPlugin().require('./lib/config.js');const p=loadPlugin();delete p.$option.apiMode;

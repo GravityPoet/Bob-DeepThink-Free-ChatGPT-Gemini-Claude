@@ -25,7 +25,7 @@ AWS 依据 [ConverseStream API](https://docs.aws.amazon.com/bedrock/latest/APIRe
 
 | 模型 / 服务 | 本版本显示的显式档位 |
 | --- | --- |
-| GPT-6.1 Sol / GPT-6 Astra | low / medium / high / xhigh / max |
+| GPT-6.1 Sol / Terra / GPT-6 Astra / Luna | low / medium / high / xhigh / max |
 | GPT-5.2 / 5.4 / 5.5 | off / low / medium / high / xhigh |
 | GPT-5 原始系列 | minimal / low / medium / high |
 | Claude 5 系列、Opus 4.7 / 4.8 | low / medium / high / xhigh / max；关闭规则因模型而异 |
@@ -48,7 +48,7 @@ AWS Converse 的原生思考映射当前覆盖 Claude；其他模型只显示“
 
 温度兼容性核查日期：2026-10-25。服务设置中的“翻译温度”默认留空，即不发送采样参数。支持时填写 0–2 的十进制数；Claude 和 AWS Converse 进一步限制为 0–1。`0` 是有效值，不代表留空。参数独立于提示词与思考强度。
 
-“输出上限”默认是“默认（不发送）”：所有协议都省略对应的 max tokens 字段，让上游服务决定；选择具体数值或自定义时才发送上限。内部仍用默认预算校验思考档位，不会把该预算写入请求。
+“输出上限”默认是“默认（不发送）”：支持省略上限的协议让上游服务决定。Claude Messages 按官方接口要求发送 4096，选择具体数值或自定义时才发送对应上限。Gemini 2.5 的思考预算在省略上限时交给服务商默认上限处理；显式上限仍会校验思考预算是否能容纳。
 
 提示策略按内容复杂度自适应：普通短文本使用精简提示；检测到 Markdown、表格、代码、HTML、链接、特殊标签或较长多段文本时使用完整提示与字面保护。CPA 的普通文本使用专用精简提示，复杂内容仍使用完整格式约束。
 
@@ -56,7 +56,7 @@ AWS Converse 的原生思考映射当前覆盖 Claude；其他模型只显示“
 | --- | --- |
 | OpenAI Chat / Responses | 顶层 `temperature`；普通非推理模型及未知兼容别名按所选值透传 |
 | GPT-5.1 / 5.2 / 5.4 / 5.5 / 5.6，GPT-6 Sol / Luna 常规模型 | 需把“思考强度”明确设为“关闭”，发送原生 `none`，避免依赖不同模型的默认思考值；Chat 专用型号另行透传 |
-| GPT-6 Astra / 6.1 Sol、原始 GPT-5 / mini / nano、Pro、Codex、o 系列 | 已知不支持自定义温度，需留空；不把这条限制套用于开源 `gpt-oss` |
+| GPT-6 Astra / 6.1 Sol / 6.1 Terra、原始 GPT-5 / mini / nano、Pro、Codex、o 系列 | 已知不支持自定义温度，需留空；不把这条限制套用于开源 `gpt-oss` |
 | Gemini generateContent / Interactions | 分别使用 `generationConfig.temperature` / `generation_config.temperature`，保留输出上限与思考配置 |
 | Gemini 4、Gemini 3.6+、Gemini 3.5 Flash-Lite | 自定义采样已弃用、可能忽略或拒绝，需留空；更早的 Gemini 3 型号虽保留传参能力，官方建议维持默认采样以免降低推理质量 |
 | Claude Messages `2026-10-21` | 所有模型均已移除采样字段，需留空；不通过降低 API 版本绕过 |

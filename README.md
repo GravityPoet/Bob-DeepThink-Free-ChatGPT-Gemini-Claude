@@ -17,6 +17,15 @@ Bob 多协议 AI 翻译插件。使用同一套配置接入 OpenAI 兼容网关�
 - 输出上限仍按“默认（不发送）”处理，不额外发送 `max_tokens` 或 `max_completion_tokens`。
 - 同一 Fireworks Key、模型和短文本的本机 A/B 实测，首个可见译文中位时间从约 1.91 秒降到约 1.47 秒。实际速度仍受上游排队和模型负载影响。
 
+## 0.3.2 审查修复候选
+
+- 补齐 `gpt-6.1-terra` 与 `gpt-6-luna` 的预设和思考档位识别，带供应商前缀的 GPT 模型也能正确映射。
+- Claude Messages 默认自动发送官方必需的 `max_tokens: 4096`，避免原生接口因缺少必需字段失败。
+- Gemini 2.5 在输出上限选择默认时保留服务商默认上限，思考档位不再被本地 4096 预检错误拦截。
+- 超时和自定义输出上限改为严格整数校验，输入错误会在请求前给出明确提示。
+
+这是审查候选版本，公开更新源仍指向已发布的 0.3.1。
+
 ## 0.2.9 排版与符号审计修复
 
 - 修复普通长文本和多段纯文本被误标为 Markdown，模型偶发返回 `**...**` 时导致 Bob 错误显示加粗的问题。
@@ -39,7 +48,7 @@ Bob 多协议 AI 翻译插件。使用同一套配置接入 OpenAI 兼容网关�
 ## 0.2.4 可调翻译温度
 
 - 在服务设置中新增“翻译温度”：留空跟随模型，支持时可填写小数或 `0`；标准版、legacy 版与 AWS IAM 版均提供。
-- “输出上限”默认选择“默认（不发送）”，让服务商使用自己的默认上限；只有选择具体数值或自定义时才发送 Token 上限。
+- “输出上限”默认按协议处理。支持省略的协议让服务商使用默认上限，Claude Messages 按官方要求使用 4096；选择具体数值或自定义时才发送对应 Token 上限。
 - 按六种协议发送原生温度字段，流式输出、空流回退与“验证”使用相同设置。
 - 按模型、接口版本及思考状态检查兼容性。已知不支持、已弃用或越界时在请求前提示修正，不静默忽略温度或关闭思考。[兼容规则](docs/protocols.md#翻译温度)
 
@@ -107,7 +116,7 @@ Bob 多协议 AI 翻译插件。使用同一套配置接入 OpenAI 兼容网关�
 
 [完整配置与排错](docs/quickstart.md) · [架构、验证与发布说明](docs/architecture.md) · [已发布版本](https://github.com/GravityPoet/Bob-DeepThink-Free-ChatGPT-Gemini-Claude/releases)
 
-**更新状态**：当前工作树为 0.3.1；标准版与 legacy 版更新源指向公开 Release `v0.3.1`。AWS IAM 专用包需要手动安装更新。
+**更新状态**：当前工作树为 0.3.2 审查候选；标准版与 legacy 版公开更新源仍指向 Release `v0.3.1`。AWS IAM 专用包需要手动安装更新。
 
 ## 开发
 
@@ -125,6 +134,8 @@ npm run verify
 ## English
 
 Version 0.3.1 aligns ordinary Fireworks DeepSeek V4.1 Flash 1017 translations with Bob's short native prompt and defaults that path to `temperature: 0` when the field is blank. The default output limit remains omitted, and explicit user temperatures are preserved. A local same-key A/B measured median first visible output at about 1.47 seconds after the change versus 1.91 seconds before it.
+
+Version 0.3.2 is a review candidate. It adds GPT-6.1 Terra and GPT-6 Luna presets and prefixed-model reasoning detection, supplies the required default `max_tokens: 4096` for Claude Messages, leaves Gemini 2.5's default output cap to the provider, and rejects malformed timeout or custom output-limit values before sending a request. The public update feeds remain on v0.3.1 until this candidate is released.
 
 Version 0.3.0 removes generated UI HTML wrappers from OCR/translation boundaries, including `<button>` labels returned by OpenDocRouter. Source HTML, code, Markdown, Unicode symbols and streaming frames remain protected. Version 0.2.4 added an optional translation temperature field to all three packages. Leave it blank to use the upstream default, or enter a number (including zero) when supported. See [compatibility rules](docs/protocols.md#翻译温度).
 
@@ -146,7 +157,7 @@ Version 0.2.0 fixes missing/repeated streaming characters, incomplete frames, Un
 
 Download the standard archive above, or the legacy archive matching your installed identifier. Upgrade without removing your existing services. Configure your endpoint, key, protocol and model, then use **Validate** to perform a small real translation. Validation may incur API charges. See the [quick start](docs/quickstart.md) and [architecture](docs/architecture.md).
 
-The current source and direct-install archives are v0.3.1. The standard and legacy automatic update feeds point to the verified v0.3.1 release. Text fenced blocks such as ```text ... ``` translate their prose while preserving the fences; programming code blocks remain verbatim. Build and CI do not publish releases.
+The current source and direct-install archives are v0.3.2 review candidates. The standard and legacy automatic update feeds still point to the verified v0.3.1 release. Text fenced blocks such as ```text ... ``` translate their prose while preserving the fences; programming code blocks remain verbatim. Build and CI do not publish releases.
 
 ## 许可 / License
 

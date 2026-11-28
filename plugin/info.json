@@ -1,6 +1,6 @@
 {
   "identifier": "io.github.gravitypoet.bob-deepthink-free-chatgpt-gemini-claude",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "category": "translate",
   "name": "Bob-DeepThink-Free-ChatGPT-Gemini-Claude",
   "summary": "多供应商 AI 翻译，支持流式与 Markdown。",
@@ -74,8 +74,16 @@
           "value": "gpt-6.1-sol"
         },
         {
+          "title": "gpt-6.1-terra",
+          "value": "gpt-6.1-terra"
+        },
+        {
           "title": "gpt-6-astra",
           "value": "gpt-6-astra"
+        },
+        {
+          "title": "gpt-6-luna",
+          "value": "gpt-6-luna"
         },
         {
           "title": "gpt-5.5",
@@ -285,7 +293,7 @@
       "type": "menu",
       "title": "输出上限",
       "defaultValue": "default",
-      "desc": "默认不发送上限；选择自定义时填写具体 Token 数。",
+      "desc": "协议允许时默认不发送上限；Claude Messages 按官方要求发送 4096。选择具体数值或自定义时使用对应上限。",
       "menuValues": [
         {
           "title": "默认（不发送）",

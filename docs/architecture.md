@@ -74,7 +74,7 @@ Node.js 20+、Python 3.9+，无需 `npm install`。测试使用 Node 内置 test
 
 ## 发布边界
 
-源码与本地安装包版本为 0.3.0。标准版与 legacy 版 `appcast*.json` 指向 v0.3.0 Release；AWS IAM 专用包没有自动更新源。构建命令不创建 tag、Release 或改更新源。发布时先上传对应安装包，验证下载及 SHA-256，再确认各自 appcast；legacy identifier 不应改变。
+源码与本地安装包版本为 0.3.2 审查候选。标准版与 legacy 版 `appcast*.json` 仍指向 v0.3.1 Release；AWS IAM 专用包没有自动更新源。构建命令不创建 tag、Release 或改更新源。发布时先上传对应安装包，验证下载及 SHA-256，再确认各自 appcast；legacy identifier 不应改变。
 
 ## English
 
@@ -110,7 +110,7 @@ Bob 当前公开的 `info.json` schema 只列出 `text` 与 `menu`，未提供�
 
 - 仅对 `api.chordvox.com/cliproxy` 启用精简翻译提示，避免把长段格式说明重复放进每次 CPA 请求。
 - 请求仍保留流式标志、输出上限、原文字面保护和完整回调；非 CPA 兼容网关不改变提示行为。
-- “输出上限”选择默认时不发送 max tokens 字段；显式数值才写入对应协议字段，内部预算校验仍使用安全默认值。
+- “输出上限”选择默认时按协议处理。Claude Messages 必须发送 4096，Gemini 2.5 在默认模式下省略上限并使用服务商默认值；显式数值才写入对应协议字段，预算校验只针对显式上限。
 - 简单纯文本使用短提示以减少首字节等待；检测到 Markdown、表格、代码、HTML、链接、特殊标签或较长多段文本时自动恢复完整格式提示。CPA 继续使用其专用短提示，复杂内容走完整保护路径。
 - 同一当前 CPA Endpoint、模型和有效凭据的实测首字节从约 7 秒级降到约 2.5–3.7 秒；这属于本次时间窗口的网关/上游观测，不是固定 SLA。
 

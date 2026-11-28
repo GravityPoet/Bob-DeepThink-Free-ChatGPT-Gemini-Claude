@@ -14,8 +14,14 @@ function normalizeEffort(value) {
     return VALUES.indexOf(name) >= 0 ? name : '';
 }
 
+function modelLeaf(modelName) {
+    var value = String(modelName || '').toLowerCase().split('/');
+    return value[value.length - 1];
+}
+
 function capabilities(modelName, apiMode, baseUrl) {
     var name = String(modelName || '').toLowerCase();
+    var leaf = modelLeaf(modelName);
     var cap = { family: 'compatible', kind: 'compatible', levels: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'], canDisable: true, known: false };
     var endpoint = urls.parseHttpUrl(baseUrl);
     if (endpoint.ok && /^api\.siliconflow\.(?:cn|com)(?::\d+)?$/.test(endpoint.host) && apiMode === 'chat_completions') {
@@ -56,17 +62,19 @@ function capabilities(modelName, apiMode, baseUrl) {
         }
         return cap;
     }
-    if (/^(?:gpt-6\.1-sol|gpt-6-astra)(?:-|$)/.test(name)) {
+    if (/^(?:gpt-6\.1-(?:sol|terra)|gpt-6-astra)(?:-|$)/.test(leaf)) {
         cap.known = true; cap.canDisable = false; cap.levels = ['low', 'medium', 'high', 'xhigh', 'max'];
-    } else if (/^gpt-5\.[245](?:-|$)/.test(name)) {
+    } else if (/^gpt-6-luna(?:-|$)/.test(leaf)) {
+        cap.known = true; cap.levels = ['low', 'medium', 'high', 'xhigh', 'max'];
+    } else if (/^gpt-5\.[245](?:-|$)/.test(leaf)) {
         cap.known = true; cap.levels = ['low', 'medium', 'high', 'xhigh'];
-    } else if (/^gpt-5\.1(?:-|$)/.test(name)) {
+    } else if (/^gpt-5\.1(?:-|$)/.test(leaf)) {
         cap.known = true; cap.levels = ['low', 'medium', 'high'];
-    } else if (/^gpt-5(?:-(?:mini|nano)|-20|$)/.test(name)) {
+    } else if (/^gpt-5(?:-(?:mini|nano)|-20|$)/.test(leaf)) {
         cap.known = true; cap.canDisable = false; cap.levels = ['minimal', 'low', 'medium', 'high'];
-    } else if (/^(?:o[134](?:-|$)|gpt-oss)/.test(name)) {
+    } else if (/^(?:o[134](?:-|$)|gpt-oss)/.test(leaf)) {
         cap.known = true; cap.canDisable = false; cap.levels = ['low', 'medium', 'high'];
-    } else if (/^gpt-4|^gpt-3\.5/.test(name)) {
+    } else if (/^gpt-4|^gpt-3\.5/.test(leaf)) {
         cap.known = true; cap.canDisable = false; cap.levels = [];
     }
     return cap;
@@ -112,7 +120,7 @@ function prepare(params) {
         var thinking = {};
         if (cap.kind === 'geminiBudget') {
             var budget = effort === 'off' ? 0 : { low: 1024, medium: 8192, high: 24576 }[effort];
-            if (budget && budget >= params.maxOutputTokens) return failure('该思考档位需要超过 ' + budget + ' 的输出上限，请提高输出上限或降低思考档位。');
+            if (budget && !params.omitMaxOutputTokens && budget >= params.maxOutputTokens) return failure('该思考档位需要超过 ' + budget + ' 的输出上限，请提高输出上限或降低思考档位。');
             thinking.thinkingBudget = budget;
         } else thinking.thinkingLevel = effort;
         if (effort !== 'off') thinking.includeThoughts = true;

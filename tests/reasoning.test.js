@@ -17,6 +17,11 @@ test('GPT-6 max uses the native Responses effort field', () => {
 test('GPT-6 xhigh works in Chat Completions', () => {
     assert.equal(requestFor('gpt-6-astra', 'xhigh').request.body.reasoning_effort, 'xhigh');
 });
+test('GPT-6.1 Terra and GPT-6 Luna expose the full supported effort range', () => {
+    for (const model of ['gpt-6.1-terra', 'gpt-6-luna', 'openai/gpt-6.1-sol']) {
+        assert.equal(requestFor(model, 'max').request.body.reasoning_effort, 'max', model);
+    }
+});
 test('GPT-5 minimal and GPT-5.2 xhigh remain distinct supported levels', () => {
     assert.equal(requestFor('gpt-5-mini', 'minimal').request.body.reasoning_effort, 'minimal');
     assert.equal(requestFor('gpt-5.2', 'xhigh').request.body.reasoning_effort, 'xhigh');
@@ -69,6 +74,12 @@ test('Gemini 2.5 uses a token budget and respects its thinking-off restriction',
     assert.equal(q.request.body.generationConfig.thinkingConfig?.thinkingLevel, undefined);
     assert.equal(requestFor('gemini-2.5-flash', 'off', 'gemini_generate_content').request.body.generationConfig.thinkingConfig?.thinkingBudget, 0);
     assert.equal(requestFor('gemini-2.5-pro', 'off', 'gemini_generate_content').requests.length, 0);
+});
+test('Gemini 2.5 keeps the provider default output cap when the menu is set to default', () => {
+    const q = requestFor('gemini-2.5-flash', 'high', 'gemini_generate_content', { maxOutputTokens: 'default' });
+    assert.equal(q.requests.length, 1);
+    assert.equal(q.request.body.generationConfig.thinkingConfig.thinkingBudget, 24576);
+    assert.equal(q.request.body.generationConfig.maxOutputTokens, undefined);
 });
 test('Bedrock Claude effort belongs inside additionalModelRequestFields', () => {
     const q = requestFor('us.anthropic.claude-opus-4-6-v1', 'max', 'aws_converse');
