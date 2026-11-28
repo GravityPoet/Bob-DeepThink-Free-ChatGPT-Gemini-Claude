@@ -116,6 +116,8 @@ git push origin main
 ## 0.3.2 审查候选记录
 
 - 本轮候选修复模型档位识别、Claude Messages 必需输出字段、Gemini 2.5 默认思考预算预检和配置整数校验。
+- 候选提交：`36d24c135f5e1812dc9054d557418551d6bb5e2d`；标准包 SHA256：`f8c1fcbab382795bc2485f207789368765e87ad5979f3eca75f022ccc4d7cf22`；legacy 包：`217f72db3bd8a375cad2879417d7b3576faa397d93a835e49c102c08d71d8b59`；AWS IAM 包：`ad309b3195791ff21aa33bf0456d2aec4496d19f60b3090942d48a796b9dac72`。
+- 本地验证覆盖 166 个 Node 测试、17 条 JavaScriptCore 路径和三包确定性构建。
 - 候选版本尚未创建公开 tag 或 Release，公开 appcast 继续指向 v0.3.1。
 - 发布前必须重新生成三包、更新两个 appcast、执行公开下载校验，并在 Bob 中确认 0.3.2 的真实安装版本。
 
