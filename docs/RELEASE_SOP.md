@@ -140,3 +140,14 @@ git push origin main
 
 - 预检曾用 zsh 的 `set -- $spec` 拆分两个仓库/标签，因未设置的第二参数触发 `parameter not set`；改为逐仓库显式变量后完成远端 tag/Release 空碰撞检查。预防：发布脚本使用 Bash 数组或显式 `repo`/`tag` 赋值，不依赖 zsh 未引用拆词。
 - 远端基线记录首次把仓库名拼进 jq 表达式，`gh api` 返回 `failed to parse jq expression`；改为先用固定 `.object.sha` 读取再由 shell 输出仓库名。预防：不要把未经转义的 shell 变量拼入 jq 程序，优先使用固定字段和外部格式化。
+- 发布暂存预检首次用集合写入 JSON 清单，`json.dumps` 返回 `TypeError: Object of type set is not JSON serializable`；改为排序后的列表，并重新执行包 allowlist、ZIP 路径、symlink、疑似密钥和 SHA256 检查。预防：清单落盘前将集合显式规范化为排序列表。
+- 公开下载校验首次在父目录执行 `shasum -a 256 -c "$download/ocr/SHA256SUMS"`，因清单只含 basename 而报多个 `No such file or directory`；改为分别 `cd` 到 `ocr`/`translation` 目录后校验。预防：校验清单的工作目录必须与生成清单时一致。
+- `gh release view ... --json ...,isLatest,...` 返回 `Unknown JSON field: "isLatest"`；改用支持的 Release 字段，并以 `gh api repos/<repo>/releases/latest` 验证 latest。预防：脚本只使用当前 CLI 明确支持的字段，latest 单独走 REST。
+- 首次公开资产 metadata 映射把 AWS 包 identifier 写成 `io.github.bobdeepthink.awsiam`，实际包内为 `io.github.gravitypoet.bobdeepthink.awsiam`，断言失败；改为从最终 ZIP 内 `info.json` 读取并分别核对三个真实 identifier。预防：不手写专用包 identifier，验证器从包内版本源派生期望值。
+
+## 0.3.3 发布完成记录
+
+- 最终提交与 annotated tag：`b45efad3e1b1d12681127425ec25685578aab951` / `v0.3.3`；`main` 已从 `d5c4c9d1423cd3a8391db9f2b60e7ce117040a46` 快进。GitHub Actions run `49010977686` 的 `verify`、`jscore` 均 `completed/success`。
+- GitHub Release：<https://github.com/GravityPoet/Bob-DeepThink-Free-ChatGPT-Gemini-Claude/releases/tag/v0.3.3>；已发布且为 latest，包含标准、legacy-id、AWS IAM 三个包和 `SHA256SUMS`。标准包 SHA256：`81c0d85341b4ed31a4db14f7d6600ab92e111479dc5c69b974f963a683a5bab4`；legacy 包 SHA256：`633e91f4b6f37c61746a3abcb8245f2d10923e84f2f6df5d95119f26cc5ab677`。
+- 发布后从公开下载地址逐包核对大小、GitHub `sha256:` digest、SHA256、ZIP 完整性、版本 `0.3.3`、三个真实 identifier、路径安全和无 symlink；标准与 legacy 两个公开 appcast 顶部均已核对版本、identifier、Release URL 和 SHA256。
+- Bob 1.22.0 实机安装目录已确认 0.3.3，20 个文件与候选标准包逐字节一致；原 0.3.2 回退包和安装前快照保留。未使用真实密钥上传截图，真实模型翻译质量、最终窗口/剪贴板和速度仍不在本轮证据内。
