@@ -144,6 +144,8 @@ git push origin main
 - 公开下载校验首次在父目录执行 `shasum -a 256 -c "$download/ocr/SHA256SUMS"`，因清单只含 basename 而报多个 `No such file or directory`；改为分别 `cd` 到 `ocr`/`translation` 目录后校验。预防：校验清单的工作目录必须与生成清单时一致。
 - `gh release view ... --json ...,isLatest,...` 返回 `Unknown JSON field: "isLatest"`；改用支持的 Release 字段，并以 `gh api repos/<repo>/releases/latest` 验证 latest。预防：脚本只使用当前 CLI 明确支持的字段，latest 单独走 REST。
 - 首次公开资产 metadata 映射把 AWS 包 identifier 写成 `io.github.bobdeepthink.awsiam`，实际包内为 `io.github.gravitypoet.bobdeepthink.awsiam`，断言失败；改为从最终 ZIP 内 `info.json` 读取并分别核对三个真实 identifier。预防：不手写专用包 identifier，验证器从包内版本源派生期望值。
+- 发布后追加 README/SOP 记录时，仓库 `main` 已从带版本 tag 的提交快进到文档提交；因此 `main` 头不再等于发布 tag，但 tag、Release 和包 provenance 仍固定在发布提交。预防：验收必须同时记录 `tag^{} → Release.target_commitish` 与当前 `main`，不把文档后续提交误当成包提交或移动 tag。
+- 公开发布闭环后的后续 README/SOP 更新尚未提交；当前工作树仅含这两份文档的本地修改，Release 资产和已发布 tag 不受影响。下一次若要保留公开文档修正，应先单独提交/推送文档，再复核主分支 CI；不能把带未提交工作树的状态报告为 clean。
 
 ## 0.3.3 发布完成记录
 
