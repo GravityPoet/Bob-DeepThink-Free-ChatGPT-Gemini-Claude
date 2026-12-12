@@ -15,7 +15,7 @@
 - 标签：`v<version>`，使用 annotated tag
 - 构建：`npm run build`，确定性输出到仓库根目录
 - 产物：`Bob-DeepThink-Free-ChatGPT-Gemini-Claude.bobplugin`、`Bob-DeepThink-Free-ChatGPT-Gemini-Claude-legacy-id.bobplugin`、`DeepThink-AWS-IAM.bobplugin`
-- 校验清单：`Bob-DeepThink-v<version>-SHA256SUMS`，列出上述三个包，作为第四个 Release 资产。
+- 校验清单：`SHA256SUMS`，列出上述三个包的文件名（不含目录），作为第四个 Release 资产。在对应下载目录运行 `shasum -a 256 -c SHA256SUMS`。
 - 更新源：发布对应 Release 后，顶部版本的 URL、SHA-256、identifier 和版本说明必须与资产一致
 
 ## 发布前验证
@@ -43,12 +43,13 @@ gh release create v<version> \
   Bob-DeepThink-Free-ChatGPT-Gemini-Claude.bobplugin \
   Bob-DeepThink-Free-ChatGPT-Gemini-Claude-legacy-id.bobplugin \
   DeepThink-AWS-IAM.bobplugin \
-  <checksum-file> --draft --verify-tag --target <candidate-sha> \
+  SHA256SUMS --draft --verify-tag --target <candidate-sha> \
   --title "Bob-DeepThink v<version>" --notes-file <notes>
 # 核对候选 CI、草稿正文、四个资产的名称/大小/digest 后发布。
 gh release edit v<version> --draft=false --prerelease=false --latest
 # 公开下载、SHA-256 与 latest 验证通过后，最后激活默认分支上的更新源。
-git push origin main
+# 确认当前 HEAD 是已验收的发布提交、远端 main 仍在预检基线，且可快进。
+git push origin HEAD:main
 ```
 
 发布提交包含 README、两个 appcast 与本 SOP；先只推送该提交的标签，默认分支暂时保留旧更新源。新 Release 资产上线并通过公开下载校验后再推 `main`，避免更新源提前指向不可下载的版本。首次外部写入前再次核对远端 main SHA、同名 tag 与 Release，遇到并发变化先审计现状。
@@ -145,7 +146,9 @@ git push origin main
 - `gh release view ... --json ...,isLatest,...` 返回 `Unknown JSON field: "isLatest"`；改用支持的 Release 字段，并以 `gh api repos/<repo>/releases/latest` 验证 latest。预防：脚本只使用当前 CLI 明确支持的字段，latest 单独走 REST。
 - 首次公开资产 metadata 映射把 AWS 包 identifier 写成 `io.github.bobdeepthink.awsiam`，实际包内为 `io.github.gravitypoet.bobdeepthink.awsiam`，断言失败；改为从最终 ZIP 内 `info.json` 读取并分别核对三个真实 identifier。预防：不手写专用包 identifier，验证器从包内版本源派生期望值。
 - 发布后追加 README/SOP 记录时，仓库 `main` 已从带版本 tag 的提交快进到文档提交；因此 `main` 头不再等于发布 tag，但 tag、Release 和包 provenance 仍固定在发布提交。预防：验收必须同时记录 `tag^{} → Release.target_commitish` 与当前 `main`，不把文档后续提交误当成包提交或移动 tag。
-- 公开发布闭环后的后续 README/SOP 更新尚未提交；当前工作树仅含这两份文档的本地修改，Release 资产和已发布 tag 不受影响。下一次若要保留公开文档修正，应先单独提交/推送文档，再复核主分支 CI；不能把带未提交工作树的状态报告为 clean。
+- `git diff --name-only v0.3.3 b459c48` 仅有 README 与本 SOP，文档提交的 CI `49016825898` 两项通过。`git status --porcelain` 只作现场检查，不把提交前的临时状态写进发布结论。隔离工作树发布时本地 `main` 可能仍在旧提交，使用已核对的 `HEAD:main`，不强推。
+- `gh run list --json jobs` 报 `Unknown JSON field: "jobs"`，列表不提供作业详情；先获取 `databaseId`，再用 `gh run view <id> --json headSha,status,conclusion,jobs` 核对。`python3 -` 同时用标准输入接收 JSON 与脚本导致 `NameError: name 'true' is not defined`；将 `gh release view` 输出存为独立 JSON 文件后再解析。
+- 下载前直接 `mkdir "$download/ocr"` 报 `No such file or directory`，原因是上级目录不存在。先创建独立下载根，再创建子目录，使用 `(cd "$download/translation" && shasum -a 256 -c SHA256SUMS)` 校验。`ps ... | awk` 遇 `multibyte conversion failure` 时只对进程过滤使用 `LC_ALL=C`，不输出进程参数。
 
 ## 0.3.3 发布完成记录
 
