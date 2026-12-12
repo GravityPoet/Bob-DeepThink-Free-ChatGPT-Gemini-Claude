@@ -70,7 +70,7 @@ function requestWithStream(params) {
                 var finalAnswer = result.stripUnrequestedMarkup(parsedFinal.answerText, params.sourceHasMarkup);
                 finalAnswer = result.stripUnrequestedBold(finalAnswer, params.sourceHasBold);
                 params.done({ result: result.buildTranslateResult(params.sourceLang, params.targetLang, finalAnswer,
-                    result.mergeThinkText(state.thinkText, parsedFinal.thinkText), false, params.literalTags, params.renderFormat) });
+                    result.mergeThinkText(state.thinkText, parsedFinal.thinkText), false, params.literalTags, params.renderFormat, params.lineLayout) });
             } catch (error) {
                 params.done({ error: util.makeServiceError('api', '无法处理流式翻译结果。', error.message) });
             }
@@ -142,7 +142,7 @@ function requestConverseStream(params) {
             var converseAnswer = result.stripUnrequestedMarkup(parsed.answerText, params.sourceHasMarkup);
             converseAnswer = result.stripUnrequestedBold(converseAnswer, params.sourceHasBold);
             params.done({ result: result.buildTranslateResult(params.sourceLang, params.targetLang, converseAnswer,
-                result.mergeThinkText(state.thinkText, parsed.thinkText), false, params.literalTags, params.renderFormat) });
+                result.mergeThinkText(state.thinkText, parsed.thinkText), false, params.literalTags, params.renderFormat, params.lineLayout) });
         },
     });
 }

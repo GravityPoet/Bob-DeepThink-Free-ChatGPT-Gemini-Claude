@@ -33,7 +33,7 @@ function splitThoughtAndAnswer(rawText, sourceText) {
     return { answerText: remaining, thinkText: cleanInlineText(thoughts.join('\n\n')) };
 }
 
-function buildTranslateResult(sourceLang, targetLang, answerText, thinkText, allowEmptyParagraphs, literalMeta, format) {
+function buildTranslateResult(sourceLang, targetLang, answerText, thinkText, allowEmptyParagraphs, literalMeta, format, lineLayout) {
     var result = {
         from: sourceLang,
         to: targetLang,
@@ -47,8 +47,19 @@ function buildTranslateResult(sourceLang, targetLang, answerText, thinkText, all
         result.toParagraphs = [''];
     }
 
-    result.content = { format: format === 'markdown' ? 'markdown' : 'plain', text: cleanAnswer };
     var cleanThink = cleanInlineText(thinkText);
+    var contentFormat = format === 'markdown' ? 'markdown' : 'plain';
+    var contentText = cleanAnswer;
+    // Bob 1.21+ can render a verified pure-text line result without making
+    // assumptions about paragraph wrapping. Streaming frames deliberately do
+    // not pass lineLayout; only a complete, thought-free response can use it.
+    var lines = !allowEmptyParagraphs && contentFormat === 'plain' && !cleanThink
+        ? verifiedLines(cleanAnswer, lineLayout) : null;
+    if (lines) {
+        contentFormat = 'lines';
+        contentText = lines.join('\n');
+    }
+    result.content = { format: contentFormat, text: contentText };
     if (cleanThink) {
         result.thinkInfo = {
             content: cleanThink,
@@ -56,6 +67,15 @@ function buildTranslateResult(sourceLang, targetLang, answerText, thinkText, all
     }
 
     return result;
+}
+
+function verifiedLines(text, layout) {
+    if (!layout || typeof layout.lineCount !== 'number' || typeof text !== 'string') return null;
+    var normalized = text.replace(/\r\n?/g, '\n');
+    if (!normalized || normalized.indexOf('\n') < 0) return null;
+    var lines = normalized.split('\n');
+    if (lines.length !== layout.lineCount || lines.some(function (line) { return !line.trim(); })) return null;
+    return lines;
 }
 
 function stripUnrequestedBold(text, sourceHasBold) {

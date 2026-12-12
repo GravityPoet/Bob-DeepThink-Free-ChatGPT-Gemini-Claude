@@ -127,3 +127,16 @@ git push origin main
 - 验证：158 个 Node 测试、17 条 JavaScriptCore 路径；重建三种候选包。新增测试覆盖普通长文本、四段文本、下划线标识符、算术星号、CJK/emoji/短横线、源 Markdown、流式中途帧和上游错误透传。
 - 本机真实 CPA 流式合成样例：HTTP 200，首个可见译文约 5.82 秒、30 帧、完整约 9.30 秒；微软 Kimi-K2.6 返回 404 `DeploymentNotFound`，归类为 Azure 部署配置问题。
 - 当前只提交并推送候选源码与包，未创建公开 tag / Release，也未改 appcast；公开发布需在候选包安装和客户验收后单独执行。回滚可重新安装已发布的 v0.2.8 包。
+
+## 0.3.3 发布范围与门禁
+
+- 普通菜单、标签和聊天多行文本，仅在 `originalText` 与 Bob 预处理文本去空白后一致、且不是英文软换行时恢复视觉行；内容不一致不替换原文。
+- 五行短标签继续使用短提示，但明确保留行、空行、Tab、缩进、重复项和顺序。Markdown、代码、标签、思考和流式中途帧保持既有格式。
+- Bob 1.21+ 的安全纯文本逐行结果使用 `content.format: "lines"`，`content.text` 必须是带换行的字符串；行数不符、空行或复杂内容回退 `plain`，不增加请求。
+- 本地门禁：177 个 Node 测试、17 项 JavaScriptCore 路径；新旧安装包对照 16 次（流式/缓冲）通过。Bob 1.22.0 已实机安装 0.3.3，20 个文件逐字节一致；未做真实模型质量和 Bob 窗口/剪贴板验收。
+- 标准包 SHA256：`81c0d85341b4ed31a4db14f7d6600ab92e111479dc5c69b974f963a683a5bab4`。发布前按最终提交重新生成三包，核对 CI、Release 资产、公开下载和两个 appcast。
+
+## 2026-12-12 发布执行记录
+
+- 预检曾用 zsh 的 `set -- $spec` 拆分两个仓库/标签，因未设置的第二参数触发 `parameter not set`；改为逐仓库显式变量后完成远端 tag/Release 空碰撞检查。预防：发布脚本使用 Bash 数组或显式 `repo`/`tag` 赋值，不依赖 zsh 未引用拆词。
+- 远端基线记录首次把仓库名拼进 jq 表达式，`gh api` 返回 `failed to parse jq expression`；改为先用固定 `.object.sha` 读取再由 shell 输出仓库名。预防：不要把未经转义的 shell 变量拼入 jq 程序，优先使用固定字段和外部格式化。

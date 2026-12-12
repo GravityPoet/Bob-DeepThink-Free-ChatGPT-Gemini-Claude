@@ -2,6 +2,14 @@
   "identifier": "io.github.gravitypoet.ai-vip-0-token-plan",
   "versions": [
     {
+      "version": "0.3.3",
+      "desc": "0.3.3：兼容旧 identifier 的菜单、标签和聊天等多行纯文本保留视觉行序；安全场景使用 Bob lines 格式。",
+      "sha256": "633e91f4b6f37c61746a3abcb8245f2d10923e84f2f6df5d95119f26cc5ab677",
+      "url": "https://github.com/GravityPoet/Bob-DeepThink-Free-ChatGPT-Gemini-Claude/releases/download/v0.3.3/Bob-DeepThink-Free-ChatGPT-Gemini-Claude-legacy-id.bobplugin",
+      "minBobVersion": "1.8.0",
+      "timestamp": 1797076918000
+    },
+    {
       "version": "0.3.1",
       "desc": "兼容更新 0.3.1：对 Fireworks DeepSeek V4.1 Flash 1017 对齐 Bob 官方短提示并优化首字延迟，保留旧 identifier。",
       "sha256": "c2fee386a01f4eecbeb064e387dce709f3ab5fe9cae34f08ab914c4327bd35cd",

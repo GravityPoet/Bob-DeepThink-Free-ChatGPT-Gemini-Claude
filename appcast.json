@@ -2,6 +2,14 @@
   "identifier": "io.github.gravitypoet.bob-deepthink-free-chatgpt-gemini-claude",
   "versions": [
     {
+      "version": "0.3.3",
+      "desc": "0.3.3：菜单、标签和聊天等多行纯文本保留视觉行序；安全场景使用 Bob lines 格式，避免 OCR 预处理或译文合并行。",
+      "sha256": "81c0d85341b4ed31a4db14f7d6600ab92e111479dc5c69b974f963a683a5bab4",
+      "url": "https://github.com/GravityPoet/Bob-DeepThink-Free-ChatGPT-Gemini-Claude/releases/download/v0.3.3/Bob-DeepThink-Free-ChatGPT-Gemini-Claude.bobplugin",
+      "minBobVersion": "1.8.0",
+      "timestamp": 1797076918000
+    },
+    {
       "version": "0.3.1",
       "desc": "0.3.1：对 Fireworks DeepSeek V4.1 Flash 1017 对齐 Bob 官方短提示并优化首字延迟；默认温度 0，输出上限默认不发送。",
       "sha256": "dbeb5f7537a83ee1f745127f4ecf991d80190d0450dc008997a22a0f8441f022",
