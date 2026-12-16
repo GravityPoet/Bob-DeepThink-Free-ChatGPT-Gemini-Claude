@@ -79,7 +79,7 @@ function verifiedLines(text, layout) {
 }
 
 function stripUnrequestedBold(text, sourceHasBold) {
-    if (sourceHasBold || typeof text !== 'string') return text;
+    if (sourceHasBold || typeof text !== 'string' || (text.indexOf('**') < 0 && text.indexOf('__') < 0)) return text;
     // The source had no bold marker. Remove a model-added paired `**...**`
     // wrapper before Bob sees the result, so it cannot become unexpected bold
     // in Markdown mode or visible asterisks in plain mode. Code is protected
@@ -90,7 +90,7 @@ function stripUnrequestedBold(text, sourceHasBold) {
 }
 
 function stripUnrequestedMarkup(text, sourceHasMarkup) {
-    if (sourceHasMarkup || typeof text !== 'string') return text;
+    if (sourceHasMarkup || typeof text !== 'string' || text.indexOf('<') < 0) return text;
     // Models sometimes wrap ordinary OCR-like text in HTML controls (for
     // example <button>上一页</button>). When the source had no markup, these
     // tags are generated presentation noise. Keep literal source HTML
@@ -160,7 +160,7 @@ function cleanInlineText(text) {
         return '';
     }
     return text
-        .replace(/\r/g, '')
+        .replace(/\r\n?/g, '\n')
         .trim();
 }
 

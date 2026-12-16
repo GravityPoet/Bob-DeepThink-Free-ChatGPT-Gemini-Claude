@@ -23,8 +23,11 @@ AWS 依据 [ConverseStream API](https://docs.aws.amazon.com/bedrock/latest/APIRe
 
 ## 档位不是全模型通用枚举
 
+2026-12-16 补充：[Muse Ember 1.1](https://dev.meta.ai/docs/muse-ember) 不支持关闭思考。`muse-ember-1.1`、`ember1.1` 及带命名空间的相同 ID 按当前线路适配。Chat 传 `reasoning_effort`，兼容 Responses 或 OpenRouter 传 `reasoning.effort`。`off` 映射至 `low`；兼容网关的 `minimal` 也按 `low` 发送，Meta 直连 Chat 保留显式 `minimal`。[跟随模型不是关闭](https://dev.meta.ai/docs/reasoning)，不会重写用户选择。目录元数据只用于当前列表提示，不跨服务缓存或自动探测权限。
+
 | 模型 / 服务 | 本版本显示的显式档位 |
 | --- | --- |
+| Muse Ember 1.1 | low / medium / high / xhigh / max；直连 Meta Chat 另支持 minimal |
 | GPT-6.1 Sol / Terra / GPT-6 Astra / Luna | low / medium / high / xhigh / max |
 | GPT-5.2 / 5.4 / 5.5 | off / low / medium / high / xhigh |
 | GPT-5 原始系列 | minimal / low / medium / high |

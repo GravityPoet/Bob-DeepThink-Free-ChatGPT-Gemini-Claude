@@ -6,7 +6,7 @@ var interactions = require('./interactions.js');
 
 function requestWithStream(params) {
     if (params.config.apiMode === 'aws_converse') { requestConverseStream(params); return; }
-    var state = { text: '', thinkText: '', buffer: '', dataLines: [], eventName: '', raw: '', events: 0, error: null, pendingBytes: [], ended: false, terminalRequired: false, terminal: false };
+    var state = { text: '', thinkText: '', buffer: '', dataLines: [], eventName: '', raw: '', events: 0, error: null, pendingBytes: [], ended: false, terminalRequired: false, terminal: false, closed: false };
     var requestBody = protocol.buildHttpBody(params.config, params.requestBody);
     var endpoint = params.apiEndpoint;
     var body = requestBody.body;
@@ -24,7 +24,7 @@ function requestWithStream(params) {
         cancelSignal: params.normalizedQuery.cancelSignal,
         timeout: Math.max(0.001, (params.deadline - Date.now()) / 1000),
         streamHandler: function (chunk) {
-            if (params.done.completed || state.error || state.ended) return;
+            if (params.done.completed || state.error || state.ended || state.terminal || state.closed) return;
             try {
                 var text = decodeChunk(chunk, state, false);
                 if (!state.events && state.raw.length < 2097152) state.raw += text;
@@ -34,18 +34,31 @@ function requestWithStream(params) {
             }
         },
         handler: function (resp) {
-            if (params.done.completed) return;
+            if (params.done.completed || state.closed) return;
+            // Seal this transport before switching to the asynchronous fallback.
+            // The shared completion guard is still open while that request runs.
+            state.closed = true;
             try {
                 feed(decodeChunk(null, state, true), state, params, true);
                 var status = util.getStatusCode(resp);
                 var data = !state.events ? util.safeJsonParse(state.raw) : null;
                 var context = { apiEndpoint: endpoint, modelName: params.modelName, baseUrl: params.config.baseUrl, sourceText: params.parserSourceText };
-                if (state.error) { params.done({ error: state.error }); return; }
                 if (status && (status < 200 || status >= 300)) {
                     params.done({ error: protocol.parseApiError(data || (resp && resp.data) || state.raw, status, context) }); return;
                 }
+                if (state.error) { params.done({ error: state.error }); return; }
                 if (!resp || resp.error || !status) {
                     params.done({ error: util.makeServiceError('network', '流式请求失败或连接中断，请检查网络后重试。', resp && resp.error) }); return;
+                }
+                var last = resp.data;
+                if (!state.events && !data && last != null) {
+                    if (typeof last.toUTF8 === 'function') last = last.toUTF8();
+                    if (typeof last === 'string' && /^\s*(?:event:|data:|:)/.test(last) && !state.raw.trim()) {
+                        state.raw = last;
+                        feed(last, state, params, true);
+                        if (state.error) { params.done({ error: state.error }); return; }
+                    } else if (typeof last === 'string') data = util.safeJsonParse(last);
+                    else data = last;
                 }
                 if (state.terminalRequired && !state.terminal) {
                     params.done({ error: util.makeServiceError('network', '流式响应提前结束，译文可能不完整，请重试。') }); return;
@@ -57,7 +70,12 @@ function requestWithStream(params) {
                 }
                 var parsedFinal = result.splitThoughtAndAnswer(state.text, params.parserSourceText);
                 if (!parsedFinal.answerText) {
-                    // Empty streams get at most one retry, within the original deadline.
+                    // An unrecognized body, metadata, thoughts or refusal is not
+                    // evidence of an empty transport. Never replay such a request.
+                    if (state.events || state.raw.trim() || state.thinkText || state.text ||
+                        (last != null && (typeof last !== 'string' || last.trim()))) {
+                        params.done({ error: util.makeServiceError('api', '流式响应没有可用译文，未重复发送请求。') }); return;
+                    }
                     var fallbackBody = Object.assign({}, params.requestBody);
                     delete fallbackBody.stream;
                     params.requestBody = fallbackBody;
@@ -69,6 +87,7 @@ function requestWithStream(params) {
                 }
                 var finalAnswer = result.stripUnrequestedMarkup(parsedFinal.answerText, params.sourceHasMarkup);
                 finalAnswer = result.stripUnrequestedBold(finalAnswer, params.sourceHasBold);
+                if (!finalAnswer.trim()) { params.done({ error: util.makeServiceError('api', '清理格式后没有可用译文。') }); return; }
                 params.done({ result: result.buildTranslateResult(params.sourceLang, params.targetLang, finalAnswer,
                     result.mergeThinkText(state.thinkText, parsedFinal.thinkText), false, params.literalTags, params.renderFormat, params.lineLayout) });
             } catch (error) {
@@ -141,6 +160,7 @@ function requestConverseStream(params) {
             }
             var converseAnswer = result.stripUnrequestedMarkup(parsed.answerText, params.sourceHasMarkup);
             converseAnswer = result.stripUnrequestedBold(converseAnswer, params.sourceHasBold);
+            if (!converseAnswer.trim()) { params.done({ error: util.makeServiceError('api', '清理格式后没有可用译文。') }); return; }
             params.done({ result: result.buildTranslateResult(params.sourceLang, params.targetLang, converseAnswer,
                 result.mergeThinkText(state.thinkText, parsed.thinkText), false, params.literalTags, params.renderFormat, params.lineLayout) });
         },
@@ -166,6 +186,7 @@ function feed(text, state, params, final) {
 }
 
 function processLine(line, state, params) {
+    if (state.terminal || state.ended || state.error) return;
     if (!line) { dispatch(state, params); return; }
     if (line.charAt(0) === ':') return;
     var colon = line.indexOf(':');
@@ -176,7 +197,7 @@ function processLine(line, state, params) {
 }
 
 function dispatch(state, params) {
-    if (!state.dataLines.length || state.ended || state.error || params.done.completed) return;
+    if (!state.dataLines.length || state.ended || state.terminal || state.error || params.done.completed) return;
     var payload = state.dataLines.join('\n');
     state.dataLines = [];
     var eventName = state.eventName;
@@ -190,12 +211,18 @@ function dispatch(state, params) {
     state.events += 1;
     state.raw = '';
     if (!event.type) event.type = event.event_type || eventName;
-    if (/^response\./.test(event.type || '') || event.type === 'message_start' || event.type === 'content_block_delta') state.terminalRequired = true;
+    if (/^(?:response\.|content_block_|message_)/.test(event.type || '')) state.terminalRequired = true;
     if (event.type === 'response.completed' || event.type === 'message_stop') state.terminal = true;
     if (/^(?:interaction|step)\./.test(event.type || '')) state.terminalRequired = true;
     if (event.type === 'interaction.completed') state.terminal = true;
     state.error = protocol.responseFailure(event);
     if (state.error) return;
+    if (event.choices && event.choices[0] && event.choices[0].finish_reason === 'stop' ||
+        event.candidates && event.candidates[0] && event.candidates[0].finishReason === 'STOP') state.terminal = true;
+    if (event.type === 'response.output_text.delta' || event.type === 'response.output_text.done') {
+        if (updateResponsePart(event, state)) emitStreamResult(params, state);
+        return;
+    }
     if (/^step\./.test(event.type || '')) {
         if (interactions.update(event, state)) emitStreamResult(params, state);
         return;
@@ -206,12 +233,43 @@ function dispatch(state, params) {
     var thinkDelta = extractStreamDeltaThink(event);
     if (thinkDelta) { state.thinkText += thinkDelta; changed = true; }
     var snapshot = extractStreamSnapshotText(event);
-    if (snapshot !== null && snapshot !== state.text) { state.text = snapshot; changed = true; }
+    if (snapshot && snapshot.trim() && snapshot !== state.text) { state.text = snapshot; changed = true; }
     if (/\.done$|\.completed$/.test(event.type || '')) {
         var think = protocol.extractStructuredThinkText(event.interaction || event.response || event);
         if (think && think !== state.thinkText) { state.thinkText = think; changed = true; }
     }
     if (changed) emitStreamResult(params, state);
+}
+
+// Responses .done is authoritative for one (output_index, content_index),
+// not the entire message. Preserve repeated strings and order by the wire IDs.
+function updateResponsePart(event, state) {
+    var output = event.output_index == null ? 0 : event.output_index;
+    var content = event.content_index == null ? 0 : event.content_index;
+    if (!Number.isInteger(output) || !Number.isInteger(content) || output < 0 || content < 0 || output > 10000 || content > 10000)
+        throw new Error('无效的 Responses 内容编号');
+    var parts = state.parts || (state.parts = Object.create(null));
+    var key = output * 10001 + content;
+    var part = parts[key] || (parts[key] = { text: '', done: false });
+    var done = event.type === 'response.output_text.done';
+    var value = done ? event.text : event.delta;
+    if (part.done || typeof value !== 'string') return false;
+    part.done = done;
+    if (!value || done && part.text === value) return false;
+    part.text = done ? value : part.text + value;
+    if (!done && (state.lastPart === undefined || key >= state.lastPart)) {
+        state.lastPart = key;
+        state.text += value;
+        return true;
+    }
+    // Integer object keys enumerate in ascending order. Rebuild only for a
+    // corrected snapshot or an out-of-order delta, not on every token.
+    var keys = Object.keys(parts);
+    state.lastPart = Number(keys[keys.length - 1]);
+    var text = keys.map(function (id) { return parts[id].text; }).join('');
+    if (state.text === text) return false;
+    state.text = text;
+    return true;
 }
 
 function emitStreamResult(params, state) {
@@ -230,7 +288,7 @@ function extractStreamDeltaText(event) {
     if (protocol.isReasoningEventType(event.type)) return '';
     if (event.type === 'content_block_delta' && event.delta && event.delta.type === 'text_delta') return event.delta.text || '';
     if (event.type === 'content_block_start' && event.content_block && event.content_block.type === 'text') return event.content_block.text || '';
-    if (typeof event.delta === 'string' && (!event.type || event.type === 'response.output_text.delta')) return event.delta;
+    if (typeof event.delta === 'string' && !event.type) return event.delta;
     var choice = Array.isArray(event.choices) && event.choices[0];
     if (choice && choice.delta) {
         var content = choice.delta.content;
@@ -259,7 +317,6 @@ function extractStreamDeltaThink(event) {
 
 function extractStreamSnapshotText(event) {
     if (protocol.isReasoningEventType(event.type)) return null;
-    if (event.type === 'response.output_text.done' && typeof event.text === 'string') return event.text;
     if (typeof event.output_text === 'string') return event.output_text;
     if (event.response) {
         var text = protocol.extractTranslatedText(event.response);

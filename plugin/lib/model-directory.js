@@ -82,7 +82,9 @@ function render(models, filter, config) {
     if (!visible.length) { markdown.push('没有匹配模型，请换一个关键词或检查服务商配置。'); plain.push('没有匹配模型，请换一个关键词或检查服务商配置。'); }
     visible.forEach(function (model) {
         var cap = reasoning.capabilities(model.id, config.apiMode, config.baseUrl);
-        var effort = cap.known ? catalog.modelChoices(model, config).map(function (level) { return level === 'none' ? '跟随模型' : level === 'off' ? '关闭' : level; }).join(' / ') : '以服务商文档为准';
+        var metadata = model.capabilities && model.capabilities.effort;
+        var known = cap.known || metadata && typeof metadata.supported === 'boolean';
+        var effort = known ? catalog.modelChoices(model, config).map(function (level) { return level === 'none' ? '跟随模型' : level === 'off' ? '关闭' : level; }).join(' / ') : '以服务商文档为准';
         markdown.push('- ' + code(model.id) + '\n  思考档位：' + effort);
         plain.push(model.id + '\n  思考档位：' + effort);
     });

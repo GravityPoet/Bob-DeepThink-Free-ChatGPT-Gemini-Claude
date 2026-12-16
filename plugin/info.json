@@ -1,6 +1,6 @@
 {
   "identifier": "io.github.gravitypoet.bob-deepthink-free-chatgpt-gemini-claude",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "category": "translate",
   "name": "Bob-DeepThink-Free-ChatGPT-Gemini-Claude",
   "summary": "多供应商 AI 翻译，支持流式与 Markdown。",
@@ -88,6 +88,10 @@
         {
           "title": "gpt-5.5",
           "value": "gpt-5.5"
+        },
+        {
+          "title": "Muse Ember 1.1",
+          "value": "muse-ember-1.1"
         },
         {
           "title": "claude-opus-5-5",
@@ -275,7 +279,7 @@
           "value": "max"
         }
       ],
-      "desc": "按模型支持选择；不兼容的档位会在发送请求前明确提示。"
+      "desc": "跟随模型不传档位。Ember 1.1 不支持关闭，兼容线路上的关闭或 minimal 按 low 发送，不改保存值。用 /models 查看可选档位。"
     },
     {
       "identifier": "translationTemperature",

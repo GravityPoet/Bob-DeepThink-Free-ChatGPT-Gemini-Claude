@@ -47,10 +47,12 @@ function runTranslation(query, completion, validation) {
         if (queryError) { done({ error: queryError }); return; }
         var config = configModule.buildRuntimeConfig();
         if (!config.ok) { done({ error: config.error }); return; }
-        var model = configModule.resolveModel();
+        var embedded = urls.endpointModel(config.baseUrl);
+        if (embedded === null) { done({ error: util.makeServiceError('param', '完整接口地址中的模型 ID 编码无效。') }); return; }
+        var model = embedded ? { ok: true, name: embedded } : configModule.resolveModel();
         if (!model.ok) { done({ error: model.error }); return; }
         config.modelName = model.name;
-        var reasoningPlan = reasoning.prepare(Object.assign({}, config, { modelName: model.name }));
+        var reasoningPlan = reasoning.prepare(config);
         if (!reasoningPlan.ok) { done({ error: reasoningPlan.error }); return; }
         if (q.cancelSignal && typeof q.cancelSignal.subscribe === 'function') {
             subscription = q.cancelSignal.subscribe(function () {
@@ -141,6 +143,7 @@ function requestWithoutStream(params) {
                     }
                     var answerText = result.stripUnrequestedMarkup(parsed.text, params.sourceHasMarkup);
                     answerText = result.stripUnrequestedBold(answerText, params.sourceHasBold);
+                    if (!answerText.trim()) { params.done({ error: util.makeServiceError('api', '清理格式后没有可用译文。') }); return; }
                     params.done({ result: result.buildTranslateResult(params.sourceLang, params.targetLang, answerText, parsed.thinkText, false, params.literalTags, params.renderFormat, params.lineLayout) });
                 } catch (error) {
                     params.done({ error: util.makeServiceError('api', '无法解析上游翻译结果。', error.message) });
@@ -243,7 +246,7 @@ function canRestoreVisualLines(processedText, originalText) {
     if (processedText === originalText) return false;
     if (compactComparableText(processedText) !== compactComparableText(originalText)) return false;
     var lines = splitVisualLines(originalText);
-    if (lines.length < 2 || lines.length > 12) return false;
+    if (lines.length < 2) return false;
     if (originalText.length > 800) return false;
     return isMeaningfulVisualLines(lines);
 }

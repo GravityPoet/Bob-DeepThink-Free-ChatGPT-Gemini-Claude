@@ -69,8 +69,11 @@ function redact(text) {
     var value = String(text || '');
     if (typeof $option === 'object' && $option) {
         ['apiKey', 'awsAccessKeyId', 'awsSecretAccessKey', 'awsSessionToken'].forEach(function (key) {
-            var secret = $option[key];
-            if (typeof secret === 'string' && secret) value = value.split(secret).join('[已隐藏]');
+            var secret = getOptionString(key, '');
+            if (secret) {
+                value = value.split(secret).join('[已隐藏]');
+                try { value = value.split(encodeURIComponent(secret)).join('[已隐藏]'); } catch (_) { /* malformed surrogate */ }
+            }
         });
         var base = String($option.baseUrl || '');
         base.replace(/[?&][^=&#]+=([^&#]+)/g, function (_all, encoded) {

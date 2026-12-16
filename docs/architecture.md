@@ -52,7 +52,7 @@ flowchart TD
 3. 现代 `query.onCompletion` 优先，只有没有现代回调时才使用旧 completion，绝不同时调用。
    `query.onStream` 同样使用 `{result: translateResult}` 包装，`content.text` 为累计全文；直接传结果对象会导致本机 Bob 1.21.2 不刷新中途译文。测试必须在调用最终 HTTP handler 之前读取 `payload.result` 并确认可见文本。
 4. 取消后忽略所有迟到帧与回调，释放本次订阅。不会移除 Bob 或其他插件的订阅。
-5. SSE 空流且 HTTP 成功时最多回退一次非流式；回退共用原请求截止时间。明确错误、截断、网络中断和取消不重发。AWS 二进制流不自动回退重发。
+5. SSE 真正空流且 HTTP 成功时最多回退一次非流式；先封闭原流，再共用原请求截止时间。仅最终回调返回 JSON 时直接处理；拒绝、工具调用、仅思考、异常正文、截断、网络中断和取消不重发。AWS 二进制流不自动回退重发。
 6. Responses、Claude、Gemini Interactions 和 AWS ConverseStream 必须收到对应完成事件，提前结束报告错误。Chat 兼容流保留对不发送 `[DONE]` 的网关的兼容。
 7. SSE 单个未处理帧最多 2 MiB；AWS 解码使用本地 32 MiB 单帧内存预算，校验 prelude 和完整帧 CRC。超过预算报告错误，不截断后冒充成功。
 8. 错误展示会隐藏本次配置的密钥、AWS 凭据与接口 query 值，不记录完整请求。

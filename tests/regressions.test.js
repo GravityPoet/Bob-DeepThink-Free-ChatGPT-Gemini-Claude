@@ -13,6 +13,73 @@ function streamed(events, options = {}, end = ok()) {
     return { ...q, requests };
 }
 
+test('duplicate completion, old chunks and cancellation cannot race a pending fallback', () => {
+    const q=query(), requests=[];
+    loadPlugin({}, { streamRequest:r=>requests.push(r), request:r=>requests.push(r) }).translate(q.value);
+    const stream=requests[0]; stream.handler(ok()); stream.handler(ok());
+    stream.streamHandler({text:sse({delta:'late'})});
+    assert.equal(requests.length,2); assert.equal(q.streams.length,0);
+    q.value.cancelSignal.send(); requests[1].handler(ok(chat('late')));
+    assert.equal(q.completions.length,1); assert.match(q.completions[0].error.message,/取消/);
+    assert.equal(q.value.cancelSignal.size,0);
+});
+test('a JSON reply delivered only to the final handler is consumed once', () => {
+    for (const data of [chat('原结果'),JSON.stringify(chat('原结果'))]) {
+        const q=streamed([],{},ok(data));
+        assert.equal(q.requests.length,1); assert.equal(text(q.completions[0].result),'原结果');
+    }
+});
+test('final-only SSE and binary JSON avoid a replay; trailing data after Chat stop is ignored', () => {
+    const wire = ': ping\n\n' + sse({choices:[{delta:{content:'原结果'},finish_reason:'stop'}]}) + sse({delta:'late'});
+    for (const data of [wire,{toUTF8:()=>JSON.stringify(chat('原结果'))}]) {
+        const q=streamed([],{},ok(data));
+        assert.equal(q.requests.length,1); assert.equal(text(q.completions[0].result),'原结果');
+    }
+});
+test('malformed, failed, thinking-only, tool and refusal responses never replay or pass partial text', () => {
+    for (const [chunks,end] of [
+        [[],ok({error:{message:'failed'}})], [[],ok('<html>bad</html>')], [['not SSE']],
+        [[sse({choices:[{delta:{reasoning_content:'thinking'}}]})]], [[sse({delta:'<think>only</think>'})]],
+        [[sse({choices:[{delta:{refusal:'refused'}}]})]], [[sse({choices:[{delta:{content:'partial'},finish_reason:'tool_calls'}]})]],
+        [[sse({choices:[{delta:{tool_calls:[{}]}}]})]], [[sse({delta:'<button></button>'})]],
+        [[sse({type:'content_block_start',content_block:{type:'text',text:'partial'}})]],
+        [[sse({type:'response.completed',response:{status:'completed',output:[{type:'message',content:[{type:'refusal'}]}]}})]],
+    ]) {
+        const q=streamed(chunks,{},end);
+        assert.equal(q.requests.length,1,JSON.stringify(chunks));
+        assert.ok(q.completions[0].error); assert.equal(q.completions.length,1);
+    }
+});
+test('Responses snapshots replace one part only; terminal seals the answer even in one network chunk', () => {
+    const part=(output_index,content_index,delta)=>({type:'response.output_text.delta',output_index,content_index,delta});
+    const done=(output_index,content_index,text)=>({type:'response.output_text.done',output_index,content_index,text});
+    const chunks=[part(0,0,'AA'), done(0,0,'AAA'),part(0,1,'BBB'),done(0,1,'BBB'),
+        done(1,0,'100'),done(1,0,'100'),{type:'response.completed',response:{status:'completed'}},part(1,0,'late')];
+    for(const input of [chunks.map(sse),[chunks.map(sse).join('')]]) {
+        const q=streamed(input,{apiMode:'responses'});
+        assert.equal(text(q.completions[0].result),'AAABBB100');
+        assert.ok(q.streams.every(p=>!text(p.result).includes('late')));
+    }
+    const q=streamed([part(0,0,'wrong'),{type:'response.completed',response:{status:'completed',output_text:'correct'}}].map(sse));
+    assert.equal(text(q.completions[0].result),'correct');
+});
+test('metadata-only Chat messages retain prior content, including intentional repeats', () => {
+    const q=streamed([sse({choices:[{delta:{content:'1000'}}]}),sse({choices:[{message:{role:'assistant'}}]})]);
+    assert.equal(text(q.completions[0].result),'1000');assert.equal(q.requests.length,1);
+});
+test('validation rejects markup-only answers and reports the actual status without leaking trimmed keys', () => {
+    for(const [resp,type,match] of [
+        [ok(chat('<button></button>')),'api',/译文|翻译/],
+        [{response:{statusCode:401},error:{message:'error'},data:{message:'bad padded-fixture'}},'secretKey',/401/],
+        [{response:{statusCode:429},data:{message:'padded-fixture'}},'api',/429/],
+        [{data:{}},'network',/网络/],
+    ]) {
+        let answer;
+        loadPlugin({apiKey:'  padded-fixture  '},{request(r){r.handler(resp);}}).pluginValidate(v=>answer=v);
+        assert.equal(answer.result,false);assert.equal(answer.error.type,type);assert.match(answer.error.message,match);
+        assert.doesNotMatch(JSON.stringify(answer),/padded-fixture|HTTP 0/);
+    }
+});
 test('stream deltas preserve repeated characters (PR #1 reproduction)', () => {
     const r = streamed(['XY-Z', '10', '0'].map(content => sse({ choices: [{ delta: { content } }] })));
     assert.equal(text(r.completions[0].result), 'XY-Z100');

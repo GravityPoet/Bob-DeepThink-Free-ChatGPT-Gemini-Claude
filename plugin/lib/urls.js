@@ -24,6 +24,16 @@ function endpointMode(url) {
     return '';
 }
 
+function endpointModel(url) {
+    var parsed = parseHttpUrl(url);
+    if (!parsed.ok) return '';
+    var match = /\/models\/([^/]+):(?:generatecontent|streamgeneratecontent)\/?$/i.exec(parsed.path) ||
+        /\/model\/([^/]+)\/converse(?:-stream)?\/?$/i.exec(parsed.path);
+    if (!match) return '';
+    var name;
+    try { name = decodeURIComponent(match[1]); } catch (_) { return null; }
+    return /[\s\x00-\x1f\x7f]/.test(name) ? null : name;
+}
 function isCompleteEndpoint(url) { return !!endpointMode(url); }
 function isCerebrasBaseUrl(url) { var p = parseHttpUrl(url); return p.ok && /^api\.cerebras\.ai(?::\d+)?$/.test(p.host); }
 function isFireworksBaseUrl(url) { var p = parseHttpUrl(url); return p.ok && /^api\.fireworks\.ai(?::\d+)?$/.test(p.host); }
@@ -78,7 +88,7 @@ function isDefaultSub2ApiUrl(raw) { return !String(raw || '').trim() || /^http:\
 
 module.exports = {
     parseHttpUrl: parseHttpUrl, normalizeBaseUrl: normalizeBaseUrl, buildApiEndpoint: buildApiEndpoint,
-    endpointMode: endpointMode, isCompleteEndpoint: isCompleteEndpoint, isCerebrasBaseUrl: isCerebrasBaseUrl,
+    endpointMode: endpointMode, endpointModel: endpointModel, isCompleteEndpoint: isCompleteEndpoint, isCerebrasBaseUrl: isCerebrasBaseUrl,
     isFireworksBaseUrl: isFireworksBaseUrl, isFireworksDeepSeekFlash: isFireworksDeepSeekFlash,
     isCpaGateway: isCpaGateway,
     normalizeGeminiNativeModelName: normalizeGeminiNativeModelName, normalizeRegion: normalizeRegion,

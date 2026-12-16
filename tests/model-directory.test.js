@@ -48,6 +48,20 @@ test('large directories show a bounded page and a visible filter instruction', (
     loadPlugin({}, {request(r){r.handler(ok({data:Array.from({length:250},(_,i)=>({id:'model-'+String(i).padStart(3,'0')}))}));}}).translate(q.value);
     assert.match(text(q.completions[0].result),/250 \/ 250/);assert.match(text(q.completions[0].result),/前 200/);assert.doesNotMatch(text(q.completions[0].result),/model-249/);
 });
+test('directory shows Ember gateway levels and respects narrower capability metadata', () => {
+    const render = loadPlugin().require('./lib/model-directory.js').render;
+    const options = {apiMode:'chat_completions',baseUrl:'https://example.com/v1'};
+    const effort = {supported:true,low:{supported:true}};
+    const entries = [{id:'muse/ember1.1', title:'Ember'}];
+    const normal = text(render(entries,'',options));
+    assert.match(normal,/跟随模型 \/ low \/ medium \/ high \/ xhigh \/ max/);
+    assert.doesNotMatch(normal,/关闭|minimal/);
+    for (const id of ['muse-ember-1.1','private-alias']) {
+        const restricted = text(render([{id,title:id,capabilities:{effort}}],'',options));
+        assert.match(restricted,/跟随模型 \/ low$/);
+        assert.doesNotMatch(restricted,/关闭|high|以服务商文档为准/);
+    }
+});
 test('new vendor minor versions are not presented with unverified reasoning tiers', () => {
     const q=query();q.value.text='/models';
     loadPlugin({baseUrl:'https://api.siliconflow.cn/v1'}, {request(r){r.handler(ok({data:[{id:'deepseek-ai/DeepSeek-V4.1-Flash'}]}));}}).translate(q.value);

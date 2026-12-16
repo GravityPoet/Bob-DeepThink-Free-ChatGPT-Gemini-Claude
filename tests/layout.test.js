@@ -16,6 +16,13 @@ function requestFor(source, originalText, answer = '译文', options = {}, globa
     return { q, request };
 }
 
+test('CPA restores long label lists and retains multiple blank lines without HTML', () => {
+    const labels=Array.from({length:18},(_,i)=>'Item '+i), answer=labels.map((_,i)=>'项目 '+i).join('\n');
+    const {q,request}=requestFor(labels.join(' '),labels.join('\n'),answer,{baseUrl:'https://api.chordvox.com/cliproxy'});
+    assert.equal(request.body.messages[1].content,labels.join('\n'));
+    assert.equal(q.completions[0].result.content.format,'lines');
+    assert.equal(text(requestFor('One\n\n\nTwo',undefined,'一\n\n\n二').q.completions[0].result),'一\n\n\n二');
+});
 test('matching plain originalText restores meaningful visual lines in the request', () => {
     const source = 'Menu one Menu two Menu three';
     const original = 'Menu one\nMenu two\nMenu three';

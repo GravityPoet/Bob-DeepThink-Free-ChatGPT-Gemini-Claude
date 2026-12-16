@@ -209,10 +209,19 @@ function responseFailure(data, context) {
     var choice = Array.isArray(data.choices) && data.choices[0];
     var candidate = Array.isArray(data.candidates) && data.candidates[0];
     var reason = choice && choice.finish_reason || candidate && candidate.finishReason || data.stopReason || data.stop_reason || data.delta && data.delta.stop_reason;
+    var message = choice && (choice.delta || choice.message);
+    if (/^(tool_calls|function_call|tool_use|pause_turn)$/.test(reason || '') ||
+        message && (message.function_call || Array.isArray(message.tool_calls) && message.tool_calls.length) ||
+        Array.isArray(response.output) && response.output.some(function (item) { return item && item.type === 'function_call'; })) {
+        return makeServiceError('api', '上游要求工具调用或暂停，翻译未完成。');
+    }
     if (reason === 'length' || reason === 'MAX_TOKENS' || reason === 'max_tokens' || reason === 'model_context_window_exceeded') {
         return makeServiceError('api', '译文被截断，请提高最大输出 Token 或缩短原文后重试。');
     }
-    if ((choice && choice.message && choice.message.refusal) || data.type === 'response.refusal.delta' || data.type === 'response.refusal.done' ||
+    var refused = Array.isArray(response.output) && response.output.some(function (item) {
+        return item && Array.isArray(item.content) && item.content.some(function (part) { return part && part.type === 'refusal'; });
+    });
+    if (refused || (message && message.refusal) || data.type === 'response.refusal.delta' || data.type === 'response.refusal.done' ||
         data.promptFeedback && data.promptFeedback.blockReason || /^(content_filter|SAFETY|RECITATION|BLOCKLIST|PROHIBITED_CONTENT|guardrail_intervened|content_filtered)$/.test(reason || '')) {
         return makeServiceError('api', '上游模型未返回翻译：请求被拒绝或被内容过滤。请调整原文或更换服务。');
     }
@@ -228,21 +237,17 @@ function parseTranslateResponse(resp, context) {
         };
     }
 
-    if (resp.error) {
+    var statusCode = getStatusCode(resp);
+    if (statusCode && (statusCode < 200 || statusCode >= 300)) {
+        return { ok: false, error: parseApiError(resp.data, statusCode, context) };
+    }
+    if (resp.error || !statusCode) {
         return {
             ok: false,
-            error: makeServiceError('network', '请求上游服务失败。', {
+            error: makeServiceError('network', '网络请求失败或缺少 HTTP 状态。', {
                 error: resp.error,
                 response: resp.response,
             }),
-        };
-    }
-
-    var statusCode = getStatusCode(resp);
-    if (statusCode < 200 || statusCode >= 300) {
-        return {
-            ok: false,
-            error: parseApiError(resp.data, statusCode, context),
         };
     }
 
@@ -597,6 +602,7 @@ function parseApiError(data, statusCode, context) {
             'Cerebras 返回 404：通常是模型名不可用或当前 Key 无权限访问该模型。请先请求 /v1/models 确认可用模型，再重试。';
     }
 
+    if (statusCode >= 300 && message.indexOf('HTTP ' + statusCode) < 0) message = 'HTTP ' + statusCode + '：' + message;
     return makeServiceError(type, message, {
         detail: data,
         endpoint: context && context.apiEndpoint ? context.apiEndpoint : '',

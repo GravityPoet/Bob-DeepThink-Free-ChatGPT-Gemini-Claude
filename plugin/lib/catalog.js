@@ -84,6 +84,10 @@ function modelChoices(model, config) {
     var cap = reasoning.capabilities(model.id, config.apiMode, config.baseUrl);
     var available = reasoning.choices(model.id, config.apiMode, config.baseUrl);
     var metadata = model.capabilities;
+    if (!cap.known && metadata && metadata.effort && typeof metadata.effort.supported === 'boolean') {
+        var disabled = metadata.thinking && metadata.thinking.types && metadata.thinking.types.disabled;
+        if (!disabled || disabled.supported !== true) available = available.filter(function (level) { return level !== 'off'; });
+    }
     if (metadata && metadata.effort && metadata.effort.supported === false && cap.kind !== 'budget') {
         available = available.filter(function (level) { return level === 'none' || level === 'off'; });
     }

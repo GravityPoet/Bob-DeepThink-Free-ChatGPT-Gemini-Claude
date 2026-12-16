@@ -60,7 +60,18 @@ run('Hello',function(p){if(!p.error||p.error.type!=='param')throw new Error('tem
 $option.apiMode='aws_converse';$option.customModel='amazon.nova-pro-v1:0';$option.translationTemperature='.5';
 $http.request=function(r){if(r.body.inferenceConfig.temperature!==.5)throw new Error('temperature Converse config');r.handler({response:{statusCode:200},data:{output_text:'原生温度'}});};
 run('Hello',function(p){if(!p.result)throw new Error('temperature Converse');});
-if(successes!==17)throw new Error('missing results '+successes);
+$option.apiMode='responses';$option.customModel='muse-ember-1.1';$option.reasoningEffort='off';$option.translationTemperature='';$option.streamOutput='true';
+$http.streamRequest=function(r){
+    if(r.body.reasoning.effort!=='low')throw Error('Ember effort');
+    var events=[{type:'response.output_text.done',content_index:1,text:'100'},{type:'response.output_text.done',content_index:0,text:'XY-Z'},
+        {type:'response.completed',response:{status:'completed'}},{type:'response.output_text.delta',delta:'late'}];
+    r.streamHandler({text:events.map(function(e){return 'data: '+JSON.stringify(e)+'\n\n';}).join('')});
+    r.handler({response:{statusCode:200}});
+};
+service.translate({text:'Hello',from:'en',to:'zh-Hans',onStream:function(){},onCompletion:function(p){
+    if(!p.result||p.result.content.text!=='XY-Z100'||$option.reasoningEffort!=='off')throw Error('Ember response parts');successes++;
+}});
+if(successes!==18)throw new Error('missing results '+successes);
 """#)
 if failed { exit(1) }
-print("JavaScriptCore 检查通过：6 种缓冲协议、回调、格式、目录、CRC，以及温度参数与兼容性，共 17 条路径。")
+print("JavaScriptCore 检查通过：6 种缓冲协议、回调、格式、目录、CRC、温度、Ember 与分段快照，共 18 条路径。")

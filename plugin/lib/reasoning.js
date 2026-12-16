@@ -24,6 +24,14 @@ function capabilities(modelName, apiMode, baseUrl) {
     var leaf = modelLeaf(modelName);
     var cap = { family: 'compatible', kind: 'compatible', levels: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'], canDisable: true, known: false };
     var endpoint = urls.parseHttpUrl(baseUrl);
+    if (/^(?:muse[-_])?ember[-_]?1\.1(?::free)?$/.test(leaf)) {
+        // Meta allows minimal, but not none. Compatible gateways can require
+        // low. Correct stale selectors per request, not in Bob's saved options.
+        var direct = endpoint.ok && endpoint.scheme === 'https' && /^api\.meta\.ai(?::443)?$/.test(endpoint.host) && apiMode === 'chat_completions';
+        return { family: 'ember', kind: 'compatible', known: true, canDisable: false,
+            levels: direct ? ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'] : ['low', 'medium', 'high', 'xhigh', 'max'],
+            aliases: direct ? { off: 'low' } : { off: 'low', minimal: 'low' } };
+    }
     if (endpoint.ok && /^api\.siliconflow\.(?:cn|com)(?::\d+)?$/.test(endpoint.host) && apiMode === 'chat_completions') {
         if (/deepseek-v4(?:-|$)|glm-5\.2(?:-|$)/.test(name)) return { family: 'siliconflow', kind: 'siliconEffort', levels: ['high', 'max'],
             aliases: { low: 'high', medium: 'high', xhigh: 'max' }, canDisable: false, known: true };
@@ -83,6 +91,7 @@ function capabilities(modelName, apiMode, baseUrl) {
 function choices(modelName, apiMode, baseUrl) {
     var cap = capabilities(modelName, apiMode, baseUrl);
     if (apiMode === 'aws_converse' && cap.family !== 'claude') return ['none'];
+    if (cap.family === 'ember' && apiMode !== 'chat_completions' && apiMode !== 'responses') return ['none'];
     return ['none'].concat(cap.canDisable ? ['off'] : [], cap.levels);
 }
 
@@ -91,6 +100,8 @@ function prepare(params) {
     var cap = capabilities(params.modelName, params.apiMode, params.baseUrl);
     var plan = { ok: true, fields: {}, capabilities: cap };
     if (!effort) return failure('思考强度无效，请重新选择。');
+    if (cap.family === 'ember' && params.apiMode !== 'chat_completions' && params.apiMode !== 'responses')
+        return failure('Ember 1.1 请使用 Chat Completions，或支持该模型的 Responses 网关。');
     if (effort === 'none') {
         if (params.apiMode === 'gemini_generate_content' && /gemini-4-argon/i.test(params.modelName)) {
             plan.fields.generationConfig = { thinkingConfig: { thinkingLevel: 'medium' } };
@@ -109,7 +120,8 @@ function prepare(params) {
     if (cap.kind === 'siliconEffort') { plan.fields.reasoning_effort = effort; return plan; }
     if (params.apiMode === 'chat_completions' || params.apiMode === 'responses') {
         var nativeEffort = effort === 'off' ? 'none' : effort;
-        plan.fields = params.apiMode === 'responses' ? { reasoning: { effort: nativeEffort } } : { reasoning_effort: nativeEffort };
+        var router = cap.family === 'ember' && /^https:\/\/openrouter\.ai(?::443)?\/api\/v1(?:\/chat\/completions)?(?:\?|$)/i.test(params.baseUrl);
+        plan.fields = params.apiMode === 'responses' || router ? { reasoning: { effort: nativeEffort } } : { reasoning_effort: nativeEffort };
         return plan;
     }
     if (params.apiMode === 'gemini_interactions') {

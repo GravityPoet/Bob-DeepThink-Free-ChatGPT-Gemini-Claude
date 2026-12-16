@@ -9,6 +9,44 @@ function requestFor(model, effort, apiMode = 'chat_completions', extra = {}) {
     return { ...q, request: requests[0], requests };
 }
 
+test('Ember 1.1 switches safely from off or minimal without touching the saved selector', () => {
+    for (const id of ['muse-ember-1.1', 'muse/ember1.1', 'ember1.1', 'meta/muse-ember-1.1']) {
+        for (const effort of ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'none']) {
+            const expected = effort === 'none' ? undefined : ['off','minimal'].includes(effort) ? 'low' : effort;
+            assert.equal(requestFor(id, effort).request.body.reasoning_effort, expected);
+            assert.equal(requestFor(id, effort, 'responses').request.body.reasoning?.effort, expected);
+        }
+    }
+    const sent = [], p = loadPlugin({ model:'muse-ember-1.1', reasoningEffort:'off' }, {
+        request(r) { sent.push(r.body); r.handler(ok(chat('你好'))); },
+    });
+    p.pluginValidate(v => assert.equal(v.result, true));
+    assert.equal(p.$option.reasoningEffort, 'off');
+    p.$option.model = 'gpt-5.2'; p.translate(query().value);
+    assert.deepEqual(sent.map(b => b.reasoning_effort), ['low','none']);
+    assert.equal(requestFor('not-ember1.1', 'off').request.body.reasoning_effort, 'none');
+    assert.equal(requestFor('muse-ember-1.1','minimal','chat_completions',{baseUrl:'https://api.meta.ai/v1'}).request.body.reasoning_effort,'minimal');
+    assert.equal(requestFor('meta/muse-ember-1.1','off','chat_completions',{baseUrl:'https://openrouter.ai/api/v1'}).request.body.reasoning.effort,'low');
+    assert.equal(requestFor('meta/muse-ember-1.1:free','off','chat_completions',{baseUrl:'https://openrouter.ai/api/v1'}).request.body.reasoning.effort,'low');
+    assert.equal(requestFor('muse-ember-1.1', 'off', 'anthropic_messages').requests.length, 0);
+});
+
+test('native URL model controls reasoning, validation and temperature even with a stale menu', () => {
+    const extra = {baseUrl:'https://example.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse&route=1',maxOutputTokens:'default'};
+    const gemini = requestFor('gpt-5.2','high','chat_completions',extra).request;
+    assert.equal(gemini.body.generationConfig.thinkingConfig.thinkingBudget,24576);
+    assert.equal(gemini.url,'https://example.com/v1beta/models/gemini-2.5-flash:generateContent?route=1');
+    assert.equal(requestFor('gpt-5.2','off','responses',extra).request.body.generationConfig.thinkingConfig.thinkingBudget,0);
+    const aws={baseUrl:'https://example.com/model/us.anthropic.claude-opus-4-6-v1%3A0/converse-stream'};
+    assert.equal(requestFor('gpt-5.2','max','responses',aws).request.body.additionalModelRequestFields.output_config.effort,'max');
+    assert.equal(requestFor('gpt-4.1','high','responses',{...aws,translationTemperature:'0.2'}).requests.length,0);
+    let sent;
+    const p=loadPlugin({...extra,model:'custom',customModel:'',reasoningEffort:'low'}, {request(r){sent=r;r.handler(ok({output_text:'你好'}));}});
+    p.pluginValidate(()=>{});
+    assert.equal(sent.body.generationConfig.thinkingConfig.thinkingBudget,1024);
+    assert.equal(p.$option.customModel,'');
+});
+
 test('GPT-6 max uses the native Responses effort field', () => {
     const q = requestFor('gpt-6.1-sol', 'max', 'responses');
     assert.equal(q.request.body.reasoning?.effort, 'max');
