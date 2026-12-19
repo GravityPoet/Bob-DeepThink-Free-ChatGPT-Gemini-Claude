@@ -20,6 +20,8 @@
 
 ## 发布前验证
 
+若 `git branch -vv` 报告无效的重复本地引用，先核实 `refs/heads/main` 与远端的准确 SHA，在全新目录以 `git clone --single-branch --branch main --no-tags` 隔离构建，不移动或删除异常引用。上一版标签用显式 refspec 获取。只接受用已核对提交重建、与该提交中同名文件逐字节一致的安装包，不依赖 Downloads 中的历史副本。
+
 ```bash
 cd <repo-root>
 npm run verify
@@ -73,6 +75,8 @@ git push origin HEAD:main
 
 | 日期 | 版本 | 命令/信号 | 原因 | 修复 |
 | --- | --- | --- | --- | --- |
+| 2026-12-20 | 0.3.6 | `git branch -vv` → `warning: ignoring ref with broken name refs/heads/main 2` | 原工作目录的额外无效引用不是正式 main；`git ls-remote origin refs/heads/main` 与本地 main 指向同一提交 | 使用上面的隔离流程，从远端干净 main 构建和打标。保留原引用，不把警告当作分支变化。 |
+| 2026-12-20 | 0.3.6 | `swift tests/jscore-smoke.swift plugin` → `TypeError: service.translate is not a function` | 临时目录的 Foundation 根路径以 `/var` 开头，枚举的文件却以 `/private/var` 开头；按字符数截断生成了错误的模块名 | 测试加载器按枚举深度提取相对路径，显式检查 `lib/service.js`。临时目录和常规目录均通过 23 项检查；插件 JS 和安装包未改。 |
 | 2026-10-25 | 0.2.4 | legacy 更新源回读：curl 返回 `(35) LibreSSL SSL_connect: SSL_ERROR_SYSCALL`；网页抓取工具返回 `restricted URL` | curl 的 raw 主机 TLS 连接失败，具体网络根因未定；网页工具另有访问限制，不能用它代表源文件状态 | 保留包内实际 URL，改用 urllib 获取后返回 HTTP 200；两个公开 JSON 全文与仓库 0.2.4 一致，identifier、URL、SHA-256 均匹配公开包。区分传输失败与内容验证失败，不修改客户端地址或放宽 TLS 校验 |
 | 2026-10-25 | 0.2.4 | 预发布检查 `assert info['appcast'] == expected_raw_url` 返回 `AssertionError` | 检查器假定使用 `raw.githubusercontent.com`，安装包实际使用可正常重定向的 `github.com/.../raw/main/...`；属于检查假设错误 | 改从包内 `info.json` 直接获取 URL，验证最终 HTTP 200、identifier 与内容；两个真实更新源均通过，不修改已验收的插件包 |
 | 2026-10-25 | 0.2.4 | urllib 公开资产下载返回 `RemoteDisconnected: Remote end closed connection without response` | 重定向后的连接被关闭，具体网络根因未定，资产上传状态和 GitHub digest 正常 | 保持旧更新源，改用系统 curl 有界重试；四个公开资产均返回 200 并通过大小和 SHA-256 检查，三个插件另通过 ZIP、版本和 identifier 校验 |
@@ -82,6 +86,11 @@ git push origin HEAD:main
 | 2026-10-25 | 0.2.5 | CPA 速度对比初次误判为 Key 不同 | Bob plist 对不同服务的安全字段采用不同存储编码，原始长度/哈希不能比较；截图确认明文相同 | 不再比较存储编码；用同一有效凭据、端点、模型和短文本做 A/B，按请求体、首字节和完成时间归因 |
 | 2026-11-19 | 0.3.1 | 新增 Fireworks 回归测试首次断言失败：`/~~~Hello~~~/` 未匹配 | 官方兼容模板在原文前后保留换行，测试断言漏掉了换行，不是运行时代码失败 | 改为匹配 `~~~\\nHello\\n~~~`，再运行完整 Node、JavaScriptCore 和确定性打包检查 |
 | 2026-11-19 | 0.3.1 | 首次公开包验收脚本把 AWS identifier 判为失败：`io.github.bobdeepthink.awsiam` 未在白名单 | 验证脚本沿用了标准/legacy 两个 identifier，遗漏了 AWS 专用包的真实 identifier；三包下载、SHA 和 ZIP 均正常 | 从包内 `info.json` 读取并分别核对三种真实 identifier，所有断言使用 `set -e`，避免局部失败后输出假成功 |
+
+## 0.3.6 发布范围与门禁
+
+- 运行代码及三包基线 `5d1cee7b7bc034aba604e5056bcbbb824aa2d73a`。核对自动方向、回显、CPA 行标记与重复项、模型切换、流式完整性、Markdown、代码及 `/models`。Bob 1.22 的合成图片及中、日、法文普通翻译沿用同版实测；`/models`、格式保护、异常回显与分包边界本次用离线测试验证，不增加线上推理或读取密钥。
+- 同一提交固定两条更新源和说明，先只推 annotated tag；等标签对应的 `verify` 与 `jscore` 都成功，再创建并核验草稿。公开下载及校验通过后才快进 `main`。确认 3 个安装包与上述运行代码基线完全一致；不能凭版本号推定字节一致。
 
 ## 0.2.8 发布记录
 

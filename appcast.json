@@ -2,6 +2,14 @@
   "identifier": "io.github.gravitypoet.bob-deepthink-free-chatgpt-gemini-claude",
   "versions": [
     {
+      "version": "0.3.6",
+      "desc": "0.3.6：自动模式下中文译英文，英文及其他语言译简体中文；拦截明显回显，保留 CPA 清单行序与重复项，修复多段流式译文缺失，适配 Ember 1.1。",
+      "sha256": "c5adb2cf6b7526650c3abafbc43b8fdf4791719df5c79ddc6def91b49c43632d",
+      "url": "https://github.com/GravityPoet/Bob-DeepThink-Free-ChatGPT-Gemini-Claude/releases/download/v0.3.6/Bob-DeepThink-Free-ChatGPT-Gemini-Claude.bobplugin",
+      "minBobVersion": "1.8.0",
+      "timestamp": 1797700883577
+    },
+    {
       "version": "0.3.3",
       "desc": "0.3.3：菜单、标签和聊天等多行纯文本保留视觉行序；安全场景使用 Bob lines 格式，避免 OCR 预处理或译文合并行。",
       "sha256": "81c0d85341b4ed31a4db14f7d6600ab92e111479dc5c69b974f963a683a5bab4",

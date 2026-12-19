@@ -2,6 +2,14 @@
   "identifier": "io.github.gravitypoet.ai-vip-0-token-plan",
   "versions": [
     {
+      "version": "0.3.6",
+      "desc": "0.3.6：兼容旧标识。自动模式下中文译英文，英文及其他语言译简体中文；拦截明显回显，保留 CPA 清单行序与重复项，修复多段流式译文缺失，适配 Ember 1.1。",
+      "sha256": "74c8dfebcadf23521b9ed83151f88e63111642ee4b858a4f9afdcb426628f453",
+      "url": "https://github.com/GravityPoet/Bob-DeepThink-Free-ChatGPT-Gemini-Claude/releases/download/v0.3.6/Bob-DeepThink-Free-ChatGPT-Gemini-Claude-legacy-id.bobplugin",
+      "minBobVersion": "1.8.0",
+      "timestamp": 1797700883577
+    },
+    {
       "version": "0.3.3",
       "desc": "0.3.3：兼容旧 identifier 的菜单、标签和聊天等多行纯文本保留视觉行序；安全场景使用 Bob lines 格式。",
       "sha256": "633e91f4b6f37c61746a3abcb8245f2d10923e84f2f6df5d95119f26cc5ab677",

@@ -4,19 +4,19 @@ Bob 多协议 AI 翻译插件。使用同一套配置接入 OpenAI 兼容网关�
 
 插件免费；API 账号、模型权限、配额及费用由所选服务商提供。名称中的 Free 不代表所有模型或接口免费。
 
-## 0.3.6 开发版 · 自动中英方向
+## [0.3.6](https://github.com/GravityPoet/Bob-DeepThink-Free-ChatGPT-Gemini-Claude/releases/tag/v0.3.6) · 自动中英方向
 
 Bob 目标语言选「自动」时，中文（含繁体、粤语、文言文）译成英文；英文及其他语言译成简体中文。手动指定的不同目标语言仍生效。自动模式结合 [Bob 提供的源语言](https://bobtranslate.com/plugin/quickstart/translate.html) 与正文判断，不再直接采用 `detectTo`。OCR 仍只转录，不负责翻译。
 
 流式和非流式共用检查。自动模式下，正文完全回显或明显缺少目标语言文字时会提示错误，**不会因此重发**。代码、网址、编号和部分专名可以保留；极短文本、专名、只有汉字的日语和混合语言可能误判，必要时手动指定语言。此检查不判断译文语义。
 
-## 0.3.5 开发版 · 截图清单分行
+### 截图清单分行（含 0.3.5 的改进）
 
 CPA 识别到多行纯文本清单时，在一次翻译请求里给每项加临时行号。即使模型把各项连写，也能按行号还原重复项、缩进和段间空行，流式预览不显示行号。若行号被丢弃但实际行数完整，按顺序显示；若无法可靠对应，提示错误而不重复请求。Markdown、代码、普通单行和其他供应商沿用原路径。
 
 翻译只能利用 Bob 交给插件的原文。若截图内容在输入框中已被合成一段，先检查 OCR 排版和 Bob 的换行预处理，不要把卡片宽度造成的折行当作原文换行。
 
-## 0.3.4 开发版 · 模型切换和流式完整性
+### 模型切换和流式完整性（含 0.3.4 的改进）
 
 - 选择「Muse Ember 1.1」或填写网关实际 ID。兼容线路下，之前选的关闭、`minimal` 在本次请求中改用 `low`，不回写设置；切回其他模型保留原选择。想优先降低推理等待可明确选 `low`，「跟随模型」仍使用上游默认值。[Meta 档位说明](https://dev.meta.ai/docs/reasoning)
 - Gemini 和 AWS Converse 的完整端点含模型名时，按地址里的实际模型判断思考和温度。`/models` 展示已知档位及目录提供的限制，不增加翻译前置请求。
@@ -51,7 +51,7 @@ CPA 识别到多行纯文本清单时，在一次翻译请求里给每项加临�
 - 5 行短标签仍走普通短提示；相关提示明确保留行、空行、Tab/缩进、重复行和顺序。长文章、Markdown、代码、标签、Fireworks 原短提示及 CPA 等既有路径保持保护。
 - Bob 1.21+ 对可识别的纯文本逐行结果使用 `content.format: "lines"`，其中 `content.text` 保持带换行的字符串；有空行、行数不匹配、流式中途帧、思考或 Markdown 时回退既有格式，不猜行、不增加请求。
 
-0.3.3 已发布标准、legacy 和 AWS IAM 安装包，并在本机 Bob 1.22.0 安装验收；标准与 legacy 公开更新源已指向 v0.3.3。
+0.3.3 已发布标准、legacy 和 AWS IAM 安装包，并在本机 Bob 1.22.0 安装验收。
 
 ## 0.2.9 排版与符号审计修复
 
@@ -143,7 +143,7 @@ CPA 识别到多行纯文本清单时，在一次翻译请求里给每项加临�
 
 [完整配置与排错](docs/quickstart.md) · [架构、验证与发布说明](docs/architecture.md) · [已发布版本](https://github.com/GravityPoet/Bob-DeepThink-Free-ChatGPT-Gemini-Claude/releases)
 
-**更新状态**：当前公开版本为 0.3.3；标准版与 legacy 版公开更新源已指向 Release `v0.3.3`。AWS IAM 专用包需要手动安装更新。
+**更新状态**：当前公开版本为 0.3.6；标准版与 legacy 版通过 Bob 检查更新，AWS IAM 专用包需要手动安装更新。
 
 ## 开发
 
@@ -186,7 +186,7 @@ Version 0.2.0 fixes missing/repeated streaming characters, incomplete frames, Un
 
 Download the standard archive above, or the legacy archive matching your installed identifier. Upgrade without removing your existing services. Configure your endpoint, key, protocol and model, then use **Validate** to perform a small real translation. Validation may incur API charges. See the [quick start](docs/quickstart.md) and [architecture](docs/architecture.md).
 
-Development builds use English for Chinese input and Simplified Chinese for other input in auto mode. A distinct manually selected target still takes precedence. CPA short lists retain verified row boundaries without an extra translation call. Direct-install archives may be newer than the published v0.3.3 update feeds. AWS IAM is installed manually. Build and CI do not publish releases.
+Version 0.3.6 uses English for Chinese input and Simplified Chinese for other input in auto mode. A distinct manually selected target still takes precedence. CPA short lists retain verified row boundaries without an extra translation call. The standard and legacy packages use Bob's update feeds. Install the AWS IAM package manually.
 
 ## 许可 / License
 

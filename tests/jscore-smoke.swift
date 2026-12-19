@@ -5,8 +5,12 @@ let root = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.ar
 let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)!
 var sources: [String: String] = [:]
 for case let file as URL in files where file.pathExtension == "js" {
-    sources[String(file.path.dropFirst(root.path.count + 1))] = try String(contentsOf: file, encoding: .utf8)
+    // Foundation can enumerate /private/var while the root is /var. Derive
+    // the module key from the enumerator instead of slicing absolute paths.
+    let components = file.pathComponents.suffix(files.level)
+    sources[components.joined(separator: "/")] = try String(contentsOf: file, encoding: .utf8)
 }
+precondition(sources["lib/service.js"] != nil, "Missing plugin/lib/service.js")
 let context = JSContext()!
 var failed = false
 context.exceptionHandler = { _, error in failed = true; print("JavaScriptCore 自检失败：\(error?.toString() ?? "unknown")") }
