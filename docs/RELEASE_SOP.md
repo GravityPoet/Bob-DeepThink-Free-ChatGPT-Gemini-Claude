@@ -52,6 +52,8 @@ gh release edit v<version> --draft=false --prerelease=false --latest
 # 公开下载、SHA-256 与 latest 验证通过后，最后激活默认分支上的更新源。
 # 确认当前 HEAD 是已验收的发布提交、远端 main 仍在预检基线，且可快进。
 git push origin HEAD:main
+# 按实际提交观察主分支 CI；再用返回的 run ID 查验两项作业。
+gh api --method GET repos/GravityPoet/Bob-DeepThink-Free-ChatGPT-Gemini-Claude/actions/runs -f branch=main -f head_sha="$(git rev-parse HEAD)" --jq '.workflow_runs[] | [.id,.head_sha,.conclusion]'
 ```
 
 发布提交包含 README、两个 appcast 与本 SOP；先只推送该提交的标签，默认分支暂时保留旧更新源。新 Release 资产上线并通过公开下载校验后再推 `main`，避免更新源提前指向不可下载的版本。首次外部写入前再次核对远端 main SHA、同名 tag 与 Release，遇到并发变化先审计现状。
@@ -75,6 +77,7 @@ git push origin HEAD:main
 
 | 日期 | 版本 | 命令/信号 | 原因 | 修复 |
 | --- | --- | --- | --- | --- |
+| 2026-12-20 | 0.3.6 | `gh api repos/GravityPoet/Bob-DeepThink-Free-ChatGPT-Gemini-Claude/actions/runs -f head_sha="$tip" -f per_page=10` → `gh: Not Found (HTTP 404)` | 附加字段使 gh 将读请求默认切换为 POST | 用上方显式 GET 查回原文档提交的 run `50517844204`，按 SHA 验证两项作业均成功；不重发发布操作。 |
 | 2026-12-20 | 0.3.6 | `git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main refs/tags/v0.3.6:refs/tags/v0.3.6` → `fatal: bad object refs/heads/main 2` | 本地存在无效引用；传输后本地已具备发布对象，但跟踪引用没有更新，远端 Release 与更新源正常 | 不删除异常引用。核对可信隔离克隆与远端 main、标签对象及解引用 SHA；`git rev-list --objects --missing=error` 和 `git cat-file --batch` 比对了全部 657 个可达对象与标签字节。只在完整性、旧 SHA、无改动及可快进均确认后，以 `git update-ref --stdin` 事务创建缺失的本地标签并更新 origin/main，再 `git merge --ff-only origin/main`。不满足条件时停下，不强推、不移动已有标签。 |
 | 2026-12-20 | 0.3.6 | `git branch -vv` → `warning: ignoring ref with broken name refs/heads/main 2` | 原工作目录的额外无效引用不是正式 main；`git ls-remote origin refs/heads/main` 与本地 main 指向同一提交 | 使用上面的隔离流程，从远端干净 main 构建和打标。保留原引用，不把警告当作分支变化。 |
 | 2026-12-20 | 0.3.6 | `swift tests/jscore-smoke.swift plugin` → `TypeError: service.translate is not a function` | 临时目录的 Foundation 根路径以 `/var` 开头，枚举的文件却以 `/private/var` 开头；按字符数截断生成了错误的模块名 | 测试加载器按枚举深度提取相对路径，显式检查 `lib/service.js`。临时目录和常规目录均通过 23 项检查；插件 JS 和安装包未改。 |
