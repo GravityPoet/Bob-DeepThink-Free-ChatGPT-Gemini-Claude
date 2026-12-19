@@ -20,7 +20,7 @@
 
 ## 发布前验证
 
-若 `git branch -vv` 报告无效的重复本地引用，先核实 `refs/heads/main` 与远端的准确 SHA，在全新目录以 `git clone --single-branch --branch main --no-tags` 隔离构建，不移动或删除异常引用。上一版标签用显式 refspec 获取。只接受用已核对提交重建、与该提交中同名文件逐字节一致的安装包，不依赖 Downloads 中的历史副本。
+若 `git branch -vv` 报告无效的重复本地引用，先核实 `refs/heads/main` 与远端的准确 SHA，在全新目录以 `git clone --single-branch --branch main --no-tags` 隔离构建，不移动或删除异常引用。上一版标签用显式 refspec 获取。只接受用已核对提交重建、与该提交中同名文件逐字节一致的安装包，不依赖 Downloads 中的历史副本。原目录同步失败不代表远端发布失败；先按下方记录区分引用错误与对象缺失，不重复发布。
 
 ```bash
 cd <repo-root>
@@ -75,6 +75,7 @@ git push origin HEAD:main
 
 | 日期 | 版本 | 命令/信号 | 原因 | 修复 |
 | --- | --- | --- | --- | --- |
+| 2026-12-20 | 0.3.6 | `git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main refs/tags/v0.3.6:refs/tags/v0.3.6` → `fatal: bad object refs/heads/main 2` | 本地存在无效引用；传输后本地已具备发布对象，但跟踪引用没有更新，远端 Release 与更新源正常 | 不删除异常引用。核对可信隔离克隆与远端 main、标签对象及解引用 SHA；`git rev-list --objects --missing=error` 和 `git cat-file --batch` 比对了全部 657 个可达对象与标签字节。只在完整性、旧 SHA、无改动及可快进均确认后，以 `git update-ref --stdin` 事务创建缺失的本地标签并更新 origin/main，再 `git merge --ff-only origin/main`。不满足条件时停下，不强推、不移动已有标签。 |
 | 2026-12-20 | 0.3.6 | `git branch -vv` → `warning: ignoring ref with broken name refs/heads/main 2` | 原工作目录的额外无效引用不是正式 main；`git ls-remote origin refs/heads/main` 与本地 main 指向同一提交 | 使用上面的隔离流程，从远端干净 main 构建和打标。保留原引用，不把警告当作分支变化。 |
 | 2026-12-20 | 0.3.6 | `swift tests/jscore-smoke.swift plugin` → `TypeError: service.translate is not a function` | 临时目录的 Foundation 根路径以 `/var` 开头，枚举的文件却以 `/private/var` 开头；按字符数截断生成了错误的模块名 | 测试加载器按枚举深度提取相对路径，显式检查 `lib/service.js`。临时目录和常规目录均通过 23 项检查；插件 JS 和安装包未改。 |
 | 2026-10-25 | 0.2.4 | legacy 更新源回读：curl 返回 `(35) LibreSSL SSL_connect: SSL_ERROR_SYSCALL`；网页抓取工具返回 `restricted URL` | curl 的 raw 主机 TLS 连接失败，具体网络根因未定；网页工具另有访问限制，不能用它代表源文件状态 | 保留包内实际 URL，改用 urllib 获取后返回 HTTP 200；两个公开 JSON 全文与仓库 0.2.4 一致，identifier、URL、SHA-256 均匹配公开包。区分传输失败与内容验证失败，不修改客户端地址或放宽 TLS 校验 |
@@ -91,6 +92,11 @@ git push origin HEAD:main
 
 - 运行代码及三包基线 `5d1cee7b7bc034aba604e5056bcbbb824aa2d73a`。核对自动方向、回显、CPA 行标记与重复项、模型切换、流式完整性、Markdown、代码及 `/models`。Bob 1.22 的合成图片及中、日、法文普通翻译沿用同版实测；`/models`、格式保护、异常回显与分包边界本次用离线测试验证，不增加线上推理或读取密钥。
 - 同一提交固定两条更新源和说明，先只推 annotated tag；等标签对应的 `verify` 与 `jscore` 都成功，再创建并核验草稿。公开下载及校验通过后才快进 `main`。确认 3 个安装包与上述运行代码基线完全一致；不能凭版本号推定字节一致。
+
+### 2026-12-20 发布结果
+
+- `v0.3.6` → `67167dd12d54317fd74feb5c9fb714a8fb13204c`，标签 CI `50516878728` 与主分支 CI `50517361336` 的 `verify`、`jscore` 均成功。200 项 Node、23 项 JavaScriptCore；运行代码和三包与基线一致。
+- [Release 489291177](https://github.com/GravityPoet/Bob-DeepThink-Free-ChatGPT-Gemini-Claude/releases/tag/v0.3.6) 已核对 latest、正式状态、双语正文，三包及 `SHA256SUMS` 均公开回下载并逐字节、摘要与 ZIP 校验。按旧标准和 legacy 包各自的 `appcast` 回读公开 JSON，版本、标识、最低 Bob 版本、URL 及 SHA256 均通过。AWS IAM 仍手动更新。后续文档提交不移动发布标签。
 
 ## 0.2.8 发布记录
 
