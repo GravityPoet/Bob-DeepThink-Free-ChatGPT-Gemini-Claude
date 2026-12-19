@@ -88,8 +88,7 @@ function requestWithStream(params) {
                 var finalAnswer = result.stripUnrequestedMarkup(parsedFinal.answerText, params.sourceHasMarkup);
                 finalAnswer = result.stripUnrequestedBold(finalAnswer, params.sourceHasBold);
                 if (!finalAnswer.trim()) { params.done({ error: util.makeServiceError('api', '清理格式后没有可用译文。') }); return; }
-                params.done({ result: result.buildTranslateResult(params.sourceLang, params.targetLang, finalAnswer,
-                    result.mergeThinkText(state.thinkText, parsedFinal.thinkText), false, params.literalTags, params.renderFormat, params.lineLayout) });
+                params.done(result.translationPayload(params, finalAnswer, result.mergeThinkText(state.thinkText, parsedFinal.thinkText), false));
             } catch (error) {
                 params.done({ error: util.makeServiceError('api', '无法处理流式翻译结果。', error.message) });
             }
@@ -161,8 +160,7 @@ function requestConverseStream(params) {
             var converseAnswer = result.stripUnrequestedMarkup(parsed.answerText, params.sourceHasMarkup);
             converseAnswer = result.stripUnrequestedBold(converseAnswer, params.sourceHasBold);
             if (!converseAnswer.trim()) { params.done({ error: util.makeServiceError('api', '清理格式后没有可用译文。') }); return; }
-            params.done({ result: result.buildTranslateResult(params.sourceLang, params.targetLang, converseAnswer,
-                result.mergeThinkText(state.thinkText, parsed.thinkText), false, params.literalTags, params.renderFormat, params.lineLayout) });
+            params.done(result.translationPayload(params, converseAnswer, result.mergeThinkText(state.thinkText, parsed.thinkText), false));
         },
     });
 }
@@ -279,8 +277,8 @@ function emitStreamResult(params, state) {
     if (parsed.answerText || think) {
         var streamAnswer = result.stripUnrequestedMarkup(parsed.answerText, params.sourceHasMarkup);
         streamAnswer = result.stripUnrequestedBold(streamAnswer, params.sourceHasBold);
-        var frame = result.buildTranslateResult(params.sourceLang, params.targetLang, streamAnswer, think, true, params.literalTags, params.renderFormat);
-        if (frame.content.text || frame.thinkInfo && frame.thinkInfo.content) params.normalizedQuery.onStream({ result: frame });
+        var frame = result.translationPayload(params, streamAnswer, think, true);
+        if (frame.result.content.text || frame.result.thinkInfo && frame.result.thinkInfo.content) params.normalizedQuery.onStream(frame);
     }
 }
 

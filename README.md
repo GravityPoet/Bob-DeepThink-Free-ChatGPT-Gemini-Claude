@@ -4,6 +4,18 @@ Bob 多协议 AI 翻译插件。使用同一套配置接入 OpenAI 兼容网关�
 
 插件免费；API 账号、模型权限、配额及费用由所选服务商提供。名称中的 Free 不代表所有模型或接口免费。
 
+## 0.3.6 开发版 · 自动中英方向
+
+Bob 目标语言选「自动」时，中文（含繁体、粤语、文言文）译成英文；英文及其他语言译成简体中文。手动指定的不同目标语言仍生效。自动模式结合 [Bob 提供的源语言](https://bobtranslate.com/plugin/quickstart/translate.html) 与正文判断，不再直接采用 `detectTo`。OCR 仍只转录，不负责翻译。
+
+流式和非流式共用检查。自动模式下，正文完全回显或明显缺少目标语言文字时会提示错误，**不会因此重发**。代码、网址、编号和部分专名可以保留；极短文本、专名、只有汉字的日语和混合语言可能误判，必要时手动指定语言。此检查不判断译文语义。
+
+## 0.3.5 开发版 · 截图清单分行
+
+CPA 识别到多行纯文本清单时，在一次翻译请求里给每项加临时行号。即使模型把各项连写，也能按行号还原重复项、缩进和段间空行，流式预览不显示行号。若行号被丢弃但实际行数完整，按顺序显示；若无法可靠对应，提示错误而不重复请求。Markdown、代码、普通单行和其他供应商沿用原路径。
+
+翻译只能利用 Bob 交给插件的原文。若截图内容在输入框中已被合成一段，先检查 OCR 排版和 Bob 的换行预处理，不要把卡片宽度造成的折行当作原文换行。
+
 ## 0.3.4 开发版 · 模型切换和流式完整性
 
 - 选择「Muse Ember 1.1」或填写网关实际 ID。兼容线路下，之前选的关闭、`minimal` 在本次请求中改用 `low`，不回写设置；切回其他模型保留原选择。想优先降低推理等待可明确选 `low`，「跟随模型」仍使用上游默认值。[Meta 档位说明](https://dev.meta.ai/docs/reasoning)
@@ -174,7 +186,7 @@ Version 0.2.0 fixes missing/repeated streaming characters, incomplete frames, Un
 
 Download the standard archive above, or the legacy archive matching your installed identifier. Upgrade without removing your existing services. Configure your endpoint, key, protocol and model, then use **Validate** to perform a small real translation. Validation may incur API charges. See the [quick start](docs/quickstart.md) and [architecture](docs/architecture.md).
 
-The current public source and direct-install archives are v0.3.3. The standard and legacy automatic update feeds point to the verified v0.3.3 release; the AWS IAM package is installed manually. Text fenced blocks such as ```text ... ``` translate their prose while preserving the fences; programming code blocks remain verbatim. Build and CI do not publish releases.
+Development builds use English for Chinese input and Simplified Chinese for other input in auto mode. A distinct manually selected target still takes precedence. CPA short lists retain verified row boundaries without an extra translation call. Direct-install archives may be newer than the published v0.3.3 update feeds. AWS IAM is installed manually. Build and CI do not publish releases.
 
 ## 许可 / License
 

@@ -1,4 +1,6 @@
 var literalTags = require('./literal-tags.js');
+var languages = require('./languages.js');
+var util = require('./util.js');
 
 // Legacy thinking wrappers are metadata only at the beginning of a response.
 // Tags in source documents, inline text or fenced code remain literal content.
@@ -33,27 +35,67 @@ function splitThoughtAndAnswer(rawText, sourceText) {
     return { answerText: remaining, thinkText: cleanInlineText(thoughts.join('\n\n')) };
 }
 
-function buildTranslateResult(sourceLang, targetLang, answerText, thinkText, allowEmptyParagraphs, literalMeta, format, lineLayout) {
+// Recover only explicit boundaries. An answer with no labels is usable if
+// it independently supplies the exact source row count, never by word count.
+function restoreList(text, layout, partial) {
+    if (partial) text = text.replace(/\[(?:\[\d*\]?)?$/, '');
+    var labels = /\[\[(\d+)\]\]/g, m, rows = [], start = 0, count = 0;
+    function invalid() {
+        if (partial) return '';
+        throw new Error('上游译文的列表行缺失或顺序不符，未自动重发。');
+    }
+    while ((m = labels.exec(text))) {
+        var value = text.slice(start, m.index).trim();
+        if ((!count && value) || (count && !value) || m[1] !== String(count + 1) || count >= layout.rows.length) return invalid();
+        if (count) rows.push(value);
+        count++;
+        start = labels.lastIndex;
+    }
+    if (count) {
+        var tail = text.slice(start).trim();
+        if (tail) rows.push(tail);
+    } else {
+        rows = text.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+    }
+    if ((!partial && rows.length !== layout.rows.length) || rows.length > layout.rows.length) return invalid();
+    for (var i = 0; i < rows.length; i++) {
+        if (/\[\[|\]\]|[\r\n]/.test(rows[i])) return invalid();
+        rows[i] = layout.prefixes[i] + rows[i];
+    }
+    return rows.join('');
+}
+
+function translationPayload(params, answerText, thinkText, partial) {
+    var direction = params.direction, lineLayout = params.lineLayout;
     var result = {
-        from: sourceLang,
-        to: targetLang,
+        from: direction.from,
+        to: direction.to,
         toParagraphs: [],
     };
 
-    var cleanAnswer = literalTags.restore(cleanInlineText(answerText), literalMeta, allowEmptyParagraphs);
+    var cleanAnswer = cleanInlineText(answerText);
+    if (lineLayout && lineLayout.rows) cleanAnswer = restoreList(cleanAnswer, lineLayout, partial);
+    // All transports share this gate. A prefix like "OpenAI" may still be
+    // followed by a valid translation. Hold it, never fail a partial response.
+    if (cleanAnswer && languages.wrongDirection(direction, cleanAnswer, params.literalTags)) {
+        if (!partial) return { error: util.makeServiceError('api', '上游返回了原文或未按要求译为' +
+            (direction.to === 'en' ? '英文' : '简体中文') + '，未自动重发。') };
+        cleanAnswer = '';
+    }
+    cleanAnswer = literalTags.restore(cleanAnswer, params.literalTags, partial);
     if (cleanAnswer) {
         result.toParagraphs = [cleanAnswer];
-    } else if (!allowEmptyParagraphs) {
+    } else if (!partial) {
         result.toParagraphs = [''];
     }
 
     var cleanThink = cleanInlineText(thinkText);
-    var contentFormat = format === 'markdown' ? 'markdown' : 'plain';
+    var contentFormat = params.renderFormat === 'markdown' ? 'markdown' : 'plain';
     var contentText = cleanAnswer;
     // Bob 1.21+ can render a verified pure-text line result without making
-    // assumptions about paragraph wrapping. Streaming frames deliberately do
-    // not pass lineLayout; only a complete, thought-free response can use it.
-    var lines = !allowEmptyParagraphs && contentFormat === 'plain' && !cleanThink
+    // assumptions about paragraph wrapping. Only a complete, thought-free
+    // response uses the host's lines mode; partial frames always stay plain.
+    var lines = !partial && contentFormat === 'plain' && !cleanThink
         ? verifiedLines(cleanAnswer, lineLayout) : null;
     if (lines) {
         contentFormat = 'lines';
@@ -66,7 +108,7 @@ function buildTranslateResult(sourceLang, targetLang, answerText, thinkText, all
         };
     }
 
-    return result;
+    return { result: result };
 }
 
 function verifiedLines(text, layout) {
@@ -167,7 +209,7 @@ function cleanInlineText(text) {
 
 module.exports = {
     splitThoughtAndAnswer: splitThoughtAndAnswer,
-    buildTranslateResult: buildTranslateResult,
+    translationPayload: translationPayload,
     stripUnrequestedBold: stripUnrequestedBold,
     stripUnrequestedMarkup: stripUnrequestedMarkup,
     mergeThinkText: mergeThinkText,

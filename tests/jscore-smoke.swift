@@ -71,7 +71,30 @@ $http.streamRequest=function(r){
 service.translate({text:'Hello',from:'en',to:'zh-Hans',onStream:function(){},onCompletion:function(p){
     if(!p.result||p.result.content.text!=='XY-Z100'||$option.reasoningEffort!=='off')throw Error('Ember response parts');successes++;
 }});
-if(successes!==18)throw new Error('missing results '+successes);
+$option.baseUrl='https://api.chordvox.com/cliproxy/v1';$option.apiMode='chat_completions';$option.customModel='gpt-6.2-sol';$option.reasoningEffort='none';
+$http.streamRequest=function(r){
+    if(r.body.messages[1].content!=='[[1]] Open\n[[2]] Open\n[[3]] Close')throw Error('missing row anchors');
+    ['[[1]] 打开 [','[2]] 打开 [[3',']] 关闭'].forEach(function(content){r.streamHandler({text:'data: '+JSON.stringify({choices:[{delta:{content:content}}]})+'\n\n'});});
+    r.handler({response:{statusCode:200}});
+};
+service.translate({text:'Open Open Close',originalText:'Open\n  Open\n\nClose',from:'en',to:'zh-Hans',
+    onStream:function(p){if(/\[|\]/.test(p.result.content.text))throw Error('visible row anchor');},
+    onCompletion:function(p){if(!p.result||p.result.content.text!=='打开\n  打开\n\n关闭')throw Error('CPA rows');successes++;}});
+[['请确认会议时间。','zh-Hans','en','Confirm the meeting time.'],['明日の予定です。','ja','zh-Hans','这是明天的安排。'],
+ ['Check the report.','en','zh-Hans','请检查报告。'],['Check the report.','en','zh-Hans',null]].forEach(function(row){
+    var calls=0, seen='';
+    $http.streamRequest=function(r){
+        calls++;
+        r.streamHandler({text:'data: '+JSON.stringify({choices:[{delta:{content:row[3]||row[0]}}]})+'\n\n'});
+        r.handler({response:{statusCode:200}});
+    };
+    service.translate({text:row[0],from:'auto',to:'auto',detectFrom:row[1],detectTo:'en',onStream:function(p){seen=p.result.content.text;},
+        onCompletion:function(p){
+            if(calls!==1 || (row[3] ? !p.result || p.result.to!==row[2] || p.result.content.text!==row[3] || seen!==row[3] : !p.error || seen))throw Error('direction');
+            successes++;
+        }});
+});
+if(successes!==23)throw new Error('missing results '+successes);
 """#)
 if failed { exit(1) }
-print("JavaScriptCore 检查通过：6 种缓冲协议、回调、格式、目录、CRC、温度、Ember 与分段快照，共 18 条路径。")
+print("JavaScriptCore 检查通过：6 种缓冲协议、回调、格式、目录、CRC、温度、Ember、分段快照、CPA 逐行还原、自动方向和回显拦截，共 23 条路径。")

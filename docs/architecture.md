@@ -29,7 +29,7 @@ flowchart TD
 - `reasoning.js`：模型能力、档位归一化、预算约束与各协议原生字段映射。
 - `interactions.js` / `eventstream.js`：Gemini step 状态重建、AWS 二进制帧与 CRC；AWS 解码器仅在 ConverseStream 路径加载。
 - `catalog.js` / `model-directory.js`：模型列表端点、分页解析、关键词筛选与能力提示；只在 `/models` 查询时按需加载。普通翻译不加载目录模块。
-- `result.js` / `languages.js` / `util.js`：语言、结果格式、思考区、配置读取与脱敏错误。
+- `result.js` / `languages.js` / `util.js`：自动中英方向、结果格式、思考区、配置读取与脱敏错误。
 - 纯文本与 Markdown 渲染分开判断：长文本或多段文本可以使用完整翻译提示，但只有原文实际包含标题、列表、表格、代码、链接或成对强调标记时才返回 Markdown。原文没有粗体时，模型偶发新增的 `**...**` 包裹会在结果层移除；代码和本来就存在的强调不改写。
 
 ### 0.3.0 HTML UI 标签清理
@@ -48,7 +48,7 @@ flowchart TD
 ## 兼容与恢复
 
 1. 保留已有插件 identifier、所有旧选项 identifier、模型选择与服务配置；普通包和 legacy 包只在 identifier 与 appcast 上不同。AWS IAM 专用包使用独立 identifier，通过 `$info.identifier` 选择专用配置默认值。
-2. Bob 1.21+ 同时收到 `content: {format: 'markdown', text}`；旧版读取单元素 `toParagraphs`，避免逐行 trim 破坏缩进与空行。思考区需要 Bob 1.15+，更早版本只显示正文。
+2. Bob 1.21+ 使用 `content` 的 `plain`、`markdown` 或行数已核对的 `lines`；旧版读取单元素 `toParagraphs`。思考区需要 Bob 1.15+。CPA 短清单先校验临时行号，再恢复源文间隔和缩进。流式和非流式共用 `translationPayload`，行号或语言检查失败不重发。
 3. 现代 `query.onCompletion` 优先，只有没有现代回调时才使用旧 completion，绝不同时调用。
    `query.onStream` 同样使用 `{result: translateResult}` 包装，`content.text` 为累计全文；直接传结果对象会导致本机 Bob 1.21.2 不刷新中途译文。测试必须在调用最终 HTTP handler 之前读取 `payload.result` 并确认可见文本。
 4. 取消后忽略所有迟到帧与回调，释放本次订阅。不会移除 Bob 或其他插件的订阅。
@@ -56,6 +56,7 @@ flowchart TD
 6. Responses、Claude、Gemini Interactions 和 AWS ConverseStream 必须收到对应完成事件，提前结束报告错误。Chat 兼容流保留对不发送 `[DONE]` 的网关的兼容。
 7. SSE 单个未处理帧最多 2 MiB；AWS 解码使用本地 32 MiB 单帧内存预算，校验 prelude 和完整帧 CRC。超过预算报告错误，不截断后冒充成功。
 8. 错误展示会隐藏本次配置的密钥、AWS 凭据与接口 query 值，不记录完整请求。
+9. `query.to` 为 `auto` 或与原文相同时，中文（含繁体、粤语、文言文）选择英文，其他语言选择简体中文；明确的不同目标语言仍保留。`detectTo` 不覆盖这个默认方向。判断前排除受保护的代码、网址和编号；源语言检测和文字检查是启发式规则，不能保证语义正确。
 
 ## 检查与打包
 
@@ -74,13 +75,13 @@ Node.js 20+、Python 3.9+，无需 `npm install`。测试使用 Node 内置 test
 
 ## 发布边界
 
-源码与本地安装包版本为 0.3.2 审查候选。标准版与 legacy 版 `appcast*.json` 仍指向 v0.3.1 Release；AWS IAM 专用包没有自动更新源。构建命令不创建 tag、Release 或改更新源。发布时先上传对应安装包，验证下载及 SHA-256，再确认各自 appcast；legacy identifier 不应改变。
+源码与本地安装包版本为 0.3.6 开发候选。标准版与 legacy 版 `appcast*.json` 仍指向已发布版本；AWS IAM 专用包没有自动更新源。构建命令不创建 tag、Release 或改更新源。发布时先上传对应安装包，验证下载及 SHA-256，再确认各自 appcast；legacy identifier 不应改变。
 
 ## English
 
 The plugin runs in Bob's JavaScriptCore with native CommonJS and Bob APIs, without Node or browser runtime dependencies. Requests have isolated state, cancellation, one deadline and one completion. Deltas append verbatim; snapshots replace accumulated output. Responses, Claude, Interactions and AWS streams require terminal events. An empty successful SSE stream may retry once; AWS binary streams, errors and cancellations never automatically retry. Model discovery runs inside the plugin through `/models`; it never reads Bob's preference file or changes saved options. The public host API cannot populate a live menu or write options back.
 
-Build and verification require Node 20+ and Python 3.9+, with no package installation. Deterministic archives include every runtime module. Automated tests do not establish live provider availability; verify in the installed Bob app. Building or pushing source does not publish a GitHub Release. Existing appcasts remain on the published release until a release is explicitly completed.
+Build and verification require Node 20+ and Python 3.9+, with no package installation. Deterministic archives include every runtime module. Automated tests cover direction, echo handling and CPA row restoration but do not establish live provider availability; verify in the installed Bob app. Building or pushing source does not publish a GitHub Release. Existing appcasts remain on the published release until a release is explicitly completed.
 
 ## 协议依据 / Protocol references
 
